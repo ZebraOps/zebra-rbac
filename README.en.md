@@ -1,6 +1,12 @@
 <div align="center">
   <h1>Zebra-RBAC</h1>
   <span><a href="./README.md">Chinese</a> | English</span>
+  <br/><br/>
+  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
+  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" />
+  <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
+  <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
 
 ---
@@ -118,24 +124,28 @@ ZebraRBAC/
 
 ## 📋 Functional Modules
 
-### User Management
+### 👤 User Management
+
 - User creation, update, deletion
 - User status management
 - User grouping
 
-### Role Management
+### 🎭 Role Management
+
 - Role creation, update, deletion
 - Role-permission binding
 - Role inheritance
 
-### Permission Management
+### 🔐 Permission Management
+
 - Feature point permissions
 - Menu permissions
 - Component permissions
 - Interface permissions
 - Custom permission combinations
 
-### Group Management
+### 👥 Group Management
+
 - Multi-system permission isolation
 - Cross-department permission integration
 - Flexible permission organization configuration
@@ -144,7 +154,7 @@ ZebraRBAC/
 
 ## 📝 Usage Examples
 
-### 1. Create a User
+### 1. 👤 Create a User
 
 ```bash
 curl -X POST http://localhost:8000/api/users \
@@ -152,7 +162,7 @@ curl -X POST http://localhost:8000/api/users \
   -d '{"username": "john_doe", "email": "john@example.com", "password": "secure_password"}'
 ```
 
-### 2. Assign Role
+### 2. 🎭 Assign Role
 
 ```bash
 curl -X POST http://localhost:8000/api/users/1/roles \
@@ -161,7 +171,7 @@ curl -X POST http://localhost:8000/api/users/1/roles \
   -d '{"role_id": 1}'
 ```
 
-### 3. Query Permissions
+### 3. 🔐 Query Permissions
 
 ```bash
 curl http://localhost:8000/api/users/1/permissions \

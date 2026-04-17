@@ -1,6 +1,6 @@
 # app/api/v1/endpoints/authorization.py
-from typing import Any, List, Dict
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Any, List, Dict, Tuple
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
@@ -10,6 +10,37 @@ from app.db.session import get_db
 
 router = APIRouter()
 
+
+def _unique_keep_order(values: List[str]) -> List[str]:
+    seen = set()
+    result: List[str] = []
+    for value in values:
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        result.append(value)
+    return result
+
+
+def _unique_functions(functions) -> List[Dict[str, str]]:
+    """
+    对 Function ORM 对象去重，返回 [{method, uri}] 列表。
+    以 (method_type, uri) 为唯一键。
+    """
+    seen: set[Tuple[str, str]] = set()
+    result: List[Dict[str, str]] = []
+    for func in functions:
+        method = (func.method_type or "").upper()
+        uri = func.uri or ""
+        if not uri:
+            continue
+        key = (method, uri)
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append({"method": method, "uri": uri})
+    return result
+
 @router.get("", response_model=Response[Dict])
 def get_user_authorization(
     db: Session = Depends(get_db),
@@ -18,59 +49,70 @@ def get_user_authorization(
     """
     获取当前登录用户的权限信息，包括角色、菜单、功能点等
     """
-    try:
-        # 获取用户角色
-        user_roles = crud.user.get_user_roles(db, user_id=current_user.user_id)
-        role_ids = [role.role_id for role in user_roles]
+    # 获取用户角色
+    user_roles = crud.user.get_user_roles(db, user_id=current_user.user_id)
+    role_ids = [role.role_id for role in user_roles]
+    role_names = _unique_keep_order([role.role_name for role in user_roles if role and role.role_name])
 
-        # 判断用户是否为管理员（检查是否拥有超级管理员角色）
-        is_admin = crud.user.is_superuser(current_user)
+    # 判断用户是否为管理员（检查是否拥有超级管理员角色）
+    is_admin = crud.user.is_superuser(current_user)
 
-        # 获取用户菜单权限（树状结构）
-        user_menus = []
+    if is_admin:
+        # ── 超级管理员：拥有全部菜单、功能点、组件 ──
+        all_menus = crud.menu.get_menu_tree(db)
+        user_menus = _extract_menu_paths(all_menus)
+
+        all_functions = crud.function.get_multi(db, skip=0, limit=10000)
+        # get_multi returns (list, total)
+        func_list = all_functions[0] if isinstance(all_functions, tuple) else all_functions
+        user_functions = _unique_functions(func_list)
+
+        all_components = crud.component.get_multi(db, skip=0, limit=10000)
+        comp_list = all_components[0] if isinstance(all_components, tuple) else all_components
+        user_components = {c.component_name: True for c in comp_list if c.component_name}
+    else:
+        # ── 普通用户：按角色查询 ──
+        # 获取用户菜单权限
+        user_menus = {}
         if role_ids:
             menus = crud.menu.get_menus_by_roles(db, role_ids=role_ids)
-            # 构建菜单树
             user_menus = _extract_menu_paths(menus)
 
         # 获取用户功能点权限
-        user_functions = []
+        user_functions: list = []
         if role_ids:
             functions = crud.function.get_functions_by_roles(db, role_ids=role_ids)
-            user_functions = [func.uri for func in functions if func.uri]
+            user_functions = _unique_functions(functions)
 
-        # 获取用户组件权限
         # 获取用户组件权限
         user_components = {}
         if role_ids:
             components = crud.component.get_components_by_roles(db, role_ids=role_ids)
-            user_components = {comp.component_name: True for comp in components}
+            user_components = {name: True for name in _unique_keep_order([comp.component_name for comp in components if comp.component_name])}
 
-        # 构建返回数据
-        auth_data = {
-            "userId": current_user.user_id,
-            "userName": current_user.username,
-            "email": current_user.email,
-            "nickName": current_user.nickname,
-            "avatar": current_user.avatar,
-            "menus": {
-                "all": is_admin,
-                "data": user_menus if not is_admin else {}
-            },
-            "permissions": {
-                "all": is_admin,
-                "functions": user_functions,
-                "components": user_components
-            }
+    # 构建返回数据
+    auth_data = {
+        "userId": current_user.user_id,
+        "userName": current_user.username,
+        "email": current_user.email,
+        "nickName": current_user.nickname,
+        "avatar": current_user.avatar,
+        "roles": {
+            "all": is_admin,
+            "data": [] if is_admin else role_names
+        },
+        "menus": {
+            "all": is_admin,
+            "data": user_menus
+        },
+        "permissions": {
+            "all": is_admin,
+            "functions": user_functions,
+            "components": user_components
         }
+    }
 
-        return Response(data=auth_data, message="获取用户权限信息成功")
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"获取权限信息失败: {str(e)}"
-        )
+    return Response(data=auth_data, message="获取用户权限信息成功")
 
 
 def _extract_menu_paths(menu_items: List[models.Menu]) -> Dict[str, bool]:

@@ -204,14 +204,42 @@ class CRUDMenu(CRUDBase[Menu, MenuCreate, MenuUpdate]):
                            db: Session,
                            role_ids: List[int]) -> List[Menu]:
         """
-        根据角色ID列表获取菜单列表
+        根据角色ID列表获取菜单列表，并自动补全所有祖先菜单，
+        确保只要有子菜单权限，父菜单就会出现在菜单树中。
         """
-        return db.query(self.model).join(
+        # 1. 查出角色直接关联的菜单
+        assigned = db.query(self.model).join(
             RoleMenu, RoleMenu.menu_id == self.model.menu_id
         ).filter(
             RoleMenu.role_id.in_(role_ids),
             self.model.status == "0"
         ).order_by(self.model.order_num).all()
+
+        # 2. 收集所有需要补全的 parent_id
+        menu_map = {m.menu_id: m for m in assigned}
+        missing_ids: set = set()
+        for m in assigned:
+            pid = m.parent_id
+            while pid and pid not in menu_map and pid not in missing_ids:
+                missing_ids.add(pid)
+                pid = None  # 后面批量查出后再继续向上追溯
+
+        # 3. 循环补全祖先，直到不再有缺失
+        while missing_ids:
+            ancestors = db.query(self.model).filter(
+                self.model.menu_id.in_(missing_ids),
+                self.model.status == "0"
+            ).all()
+            if not ancestors:
+                break
+            missing_ids.clear()
+            for a in ancestors:
+                menu_map[a.menu_id] = a
+                pid = a.parent_id
+                if pid and pid not in menu_map:
+                    missing_ids.add(pid)
+
+        return sorted(menu_map.values(), key=lambda m: m.order_num or 0)
 
 
 menu = CRUDMenu(Menu)

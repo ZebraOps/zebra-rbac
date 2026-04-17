@@ -1,6 +1,12 @@
 <div align="center">
   <h1>Zebra-RBAC</h1>
   <span>中文 | <a href="./README.en.md">English</a></span>
+  <br/><br/>
+  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
+  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" />
+  <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
+  <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
 
 ---
@@ -28,9 +34,10 @@
 
 - **后端框架**：FastAPI
 - **ORM**：SQLAlchemy
-- **数据校验**：Pydantic
+- **数据校验**：Pydantic v2 + pydantic-settings
 - **数据库迁移**：Alembic
-- **认证方式**：JWT
+- **数据库**：MySQL（`zebra_rbac`）
+- **认证方式**：JWT（HS256）
 - **运行环境**：Python 3.8+
 - **开发服务器**：Uvicorn
 
@@ -60,11 +67,17 @@ pip install -r requirements.txt
 
 ### 3. 环境变量配置
 
-- 复制 `.env.example` 为 `.env`，并根据实际需求填写信息
-- 生成 32 位随机字符串用作 JWT 密钥：
-  ```bash
-  cat /dev/urandom | head -c 32 | base64
-  ```
+在项目根目录创建 `.env` 文件：
+
+```env
+MYSQL_SERVER=localhost:3306
+MYSQL_USER=root
+MYSQL_PASSWORD=your_password
+MYSQL_DB=zebra_rbac
+SECRET_KEY=dev-only-change-me=
+```
+
+> `SECRET_KEY` 须与 ZebraGateway 的 `JWTSecret` 保持一致。
 
 ### 4. 初始化数据库
 
@@ -78,7 +91,7 @@ python create_initial_data.py
 ### 5. 启动服务
 
 ```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 192.168.10.149 --port 8000
 ```
 
 ---
@@ -97,74 +110,156 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 ZebraRBAC/
 ├── app/
+│   ├── main.py      # FastAPI 入口（lifespan、CORS、路由挂载）
 │   ├── api/         # API 路由定义
-│   ├── core/        # 项目核心配置
+│   │   └── v1/
+│   │       ├── router.py       # 路由注册
+│   │       └── endpoints/      # 各模块端点
+│   │           ├── login.py          # 登录 / Token 刷新
+│   │           ├── users.py          # 用户 CRUD
+│   │           ├── roles.py          # 角色 CRUD
+│   │           ├── menus.py          # 菜单 CRUD
+│   │           ├── functions.py      # 功能权限 CRUD
+│   │           ├── components.py     # 组件权限 CRUD
+│   │           ├── groups.py         # 用户组 CRUD
+│   │           ├── organizations.py  # 组织 CRUD
+│   │           ├── positions.py      # 岗位 CRUD
+│   │           ├── jobs.py           # 职位 CRUD
+│   │           ├── user_organizations.py  # 用户-组织关系
+│   │           ├── authorization.py  # 网关鉴权接口
+│   │           └── route.py          # 前端动态路由接口
+│   ├── core/        # 项目核心配置（Settings、JWT、初始化）
 │   ├── crud/        # 数据库 CRUD 操作
-│   ├── db/          # 数据库配置
+│   ├── db/          # 数据库会话配置
+│   ├── middleware/   # 中间件（请求计时等）
 │   ├── models/      # SQLAlchemy 数据模型
-│   ├── schemas/     # Pydantic 模型
+│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   │   ├── organization.py / position.py / job.py / group.py
+│   │   └── user_role.py / role_menu.py / role_function.py / role_component.py
+│   ├── schemas/     # Pydantic 请求/响应模型
 │   └── utils/       # 工具函数
-├── migrations/      # 数据库迁移文件
+├── migrations/      # Alembic 数据库迁移文件
 ├── alembic.ini      # Alembic 配置文件
 ├── requirements.txt # 依赖清单
-├── .env.example     # 环境变量模板
+├── .env             # 环境变量（不入版本库）
 ├── init_db.py       # 数据库初始化脚本
 ├── create_admin.py  # 管理员创建脚本
 ├── create_initial_data.py # 初始数据脚本
-└── README.md        # 项目文档
+└── README.md
 ```
 
 ---
 
 ## 📋 功能模块
 
-### 用户管理
-- 用户创建、更新、删除
-- 用户状态管理
+### 👤 用户管理
+
+- 用户创建、更新、删除、状态管理
+- 用户-角色绑定、用户-组织关联
 - 用户分组
 
-### 角色管理
+### 🎭 角色管理
+
 - 角色创建、更新、删除
-- 角色绑定权限
-- 角色继承
+- 角色绑定菜单权限、功能权限、组件权限
 
-### 权限管理
-- 功能点权限
-- 菜单权限
-- 组件权限
-- 接口权限
-- 自定义权限组合
+### 🔐 三级权限模型
 
-### 分组管理
-- 支持多系统权限隔离
-- 跨部门权限整合
-- 权限组织灵活配置
+| 级别     | 说明                                    | 关联表            |
+| -------- | --------------------------------------- | ----------------- |
+| 菜单权限 | 控制前端页面/菜单可见性（支持树形层级） | `role_menus`      |
+| 功能权限 | 控制 API 接口访问（Method + URI）       | `role_functions`  |
+| 组件权限 | 控制前端按钮/元素可见性                 | `role_components` |
+
+### 🏢 组织管理
+
+- 组织（部门）树形结构
+- 岗位、职位管理
+- 用户-组织-岗位-职位关联
+
+## � 网关集成
+
+ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
+
+### 🛡️ `GET /api/authorization`
+
+网关鉴权接口，返回当前用户的完整权限数据：
+
+```json
+{
+  "all": false,
+  "functions": [
+    {"method": "GET", "uri": "/api/users"},
+    {"method": "POST", "uri": "/api/users"}
+  ],
+  "menus": [...],
+  "components": {"orgAddBtn": true, ...}
+}
+```
+
+- `all = true` 表示超级管理员，网关直接放行
+- `functions` 用于网关层 API 级别鉴权
+- `menus` 和 `components` 用于前端动态渲染
+
+### 🗺️ `GET /api/route/getUserRoutes`
+
+前端动态路由接口，返回当前用户可见的菜单树：
+
+```json
+[
+  {
+    "name": "permission",
+    "path": "/permission",
+    "meta": {"title": "权限管理", "icon": "carbon:user-role", "order": 3, "i18nKey": "route.permission"},
+    "children": [...]
+  }
+]
+```
+
+- 自动补全祖先菜单（子菜单有权限则父菜单自动可见）
+- 前端据此动态生成路由和侧边栏
+
+## 📋 API 路由一览
+
+| 前缀                      | 说明          |
+| ------------------------- | ------------- |
+| `/api/login`              | 登录 / Token  |
+| `/api/users`              | 用户管理      |
+| `/api/roles`              | 角色管理      |
+| `/api/menus`              | 菜单管理      |
+| `/api/functions`          | 功能权限管理  |
+| `/api/components`         | 组件权限管理  |
+| `/api/groups`             | 用户组管理    |
+| `/api/organizations`      | 组织管理      |
+| `/api/positions`          | 岗位管理      |
+| `/api/jobs`               | 职位管理      |
+| `/api/user-organizations` | 用户-组织关系 |
+| `/api/authorization`      | 网关鉴权接口  |
+| `/api/route`              | 前端动态路由  |
 
 ---
 
 ## 📝 使用示例
 
-### 1. 创建用户
+### 1. 🔑 登录获取 Token
 
 ```bash
-curl -X POST http://localhost:8000/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"username": "john_doe", "email": "john@example.com", "password": "secure_password"}'
+curl -X POST http://localhost:8000/api/login/access-token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=admin&password=admin123"
 ```
 
-### 2. 分配角色
+### 2. 🔐 获取当前用户权限（网关鉴权接口）
 
 ```bash
-curl -X POST http://localhost:8000/api/users/1/roles \
-  -H "Authorization: Bearer <your_jwt_token>" \
-  -H "Content-Type: application/json" \
-  -d '{"role_id": 1}'
+curl http://localhost:8000/api/authorization \
+  -H "Authorization: Bearer <your_jwt_token>"
 ```
 
-### 3. 查询权限
+### 3. 🗂️ 获取用户动态菜单
 
 ```bash
-curl http://localhost:8000/api/users/1/permissions \
+curl http://localhost:8000/api/route/getUserRoutes \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 
@@ -175,9 +270,10 @@ curl http://localhost:8000/api/users/1/permissions \
 ## 📌 注意事项
 
 - 需要 Python 3.8 及以上版本
-- 默认使用 MySQL 数据库，其他数据库需要修改连接字符串
+- 默认使用 MySQL 数据库（`mysql+pymysql`），需提前创建 `zebra_rbac` 数据库
+- `SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致，否则网关无法验证 Token
 - 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等）
-- 权限校验与网关拦截需根据实际项目进行配置
+- 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理
 
 ---
 

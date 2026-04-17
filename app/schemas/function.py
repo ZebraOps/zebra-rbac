@@ -16,6 +16,11 @@ class FunctionCreate(FunctionBase):
 
 
 class FunctionUpdate(BaseModel):
+    func_name: Optional[str] = None
+    uri: Optional[str] = None
+    status: Optional[str] = None
+    method_type: Optional[str] = None
+    group: Optional[str] = None
     group_id: Optional[int] = None
 
 
