@@ -21,10 +21,10 @@ class Settings(BaseSettings):
         raise ValueError(v)
 
     # 数据库
-    MYSQL_SERVER: str
-    MYSQL_USER: str
-    MYSQL_PASSWORD: str
-    MYSQL_DB: str
+    PG_SERVER: str
+    PG_USER: str
+    PG_PASSWORD: str
+    PG_DB: str
     SQLALCHEMY_DATABASE_URI: Optional[str] = None
 
     @field_validator("SQLALCHEMY_DATABASE_URI", mode='before')
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
             return v
 
         values = info.data
-        return f"mysql+pymysql://{values.get('MYSQL_USER')}:{values.get('MYSQL_PASSWORD')}@{values.get('MYSQL_SERVER')}/{values.get('MYSQL_DB')}"
+        return f"postgresql+psycopg2://{values.get('PG_USER')}:{values.get('PG_PASSWORD')}@{values.get('PG_SERVER')}/{values.get('PG_DB')}"
 
     model_config = {
         "env_file": ".env"

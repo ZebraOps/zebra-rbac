@@ -4,7 +4,7 @@
   <br/><br/>
   <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
@@ -36,7 +36,7 @@
 - **ORM**：SQLAlchemy
 - **数据校验**：Pydantic v2 + pydantic-settings
 - **数据库迁移**：Alembic
-- **数据库**：MySQL（`zebra_rbac`）
+- **数据库**：PostgreSQL（`zebra_rbac`）
 - **认证方式**：JWT（HS256）
 - **运行环境**：Python 3.8+
 - **开发服务器**：Uvicorn
@@ -70,10 +70,10 @@ pip install -r requirements.txt
 在项目根目录创建 `.env` 文件：
 
 ```env
-MYSQL_SERVER=localhost:3306
-MYSQL_USER=root
-MYSQL_PASSWORD=your_password
-MYSQL_DB=zebra_rbac
+PG_SERVER=localhost:5432
+PG_USER=postgres
+PG_PASSWORD=your_password
+PG_DB=zebra_rbac
 SECRET_KEY=dev-only-change-me=
 ```
 
@@ -91,7 +91,7 @@ python create_initial_data.py
 ### 5. 启动服务
 
 ```bash
-uvicorn app.main:app --reload --host 192.168.10.149 --port 8000
+uvicorn app.main:app --reload --host 192.168.10.118 --port 8000
 ```
 
 ---
@@ -270,7 +270,7 @@ curl http://localhost:8000/api/route/getUserRoutes \
 ## 📌 注意事项
 
 - 需要 Python 3.8 及以上版本
-- 默认使用 MySQL 数据库（`mysql+pymysql`），需提前创建 `zebra_rbac` 数据库
+- 使用 PostgreSQL 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
 - `SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致，否则网关无法验证 Token
 - 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等）
 - 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理

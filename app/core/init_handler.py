@@ -57,9 +57,9 @@ def init_system():
                 # 创建基本菜单
                 if db.query(Menu).count() == 0:
                     menus = [
-                        Menu(menu_name="用户管理", status="0", group_id=default_group.group_id),
-                        Menu(menu_name="角色管理", status="0", group_id=default_group.group_id),
-                        Menu(menu_name="权限管理", status="0", group_id=default_group.group_id)
+                        Menu(menu_name="用户管理", status="0"),
+                        Menu(menu_name="角色管理", status="0"),
+                        Menu(menu_name="权限管理", status="0")
                     ]
                     db.add_all(menus)
                     db.commit()
@@ -68,13 +68,13 @@ def init_system():
                 # 创建基本功能
                 if db.query(Function).count() == 0:
                     functions = [
-                        Function(func_name="用户查询", func_code="user:query", status="0",
+                        Function(func_name="用户查询", status="0",
                                  group_id=default_group.group_id),
-                        Function(func_name="用户创建", func_code="user:create", status="0",
+                        Function(func_name="用户创建", status="0",
                                  group_id=default_group.group_id),
-                        Function(func_name="用户编辑", func_code="user:update", status="0",
+                        Function(func_name="用户编辑", status="0",
                                  group_id=default_group.group_id),
-                        Function(func_name="用户删除", func_code="user:delete", status="0",
+                        Function(func_name="用户删除", status="0",
                                  group_id=default_group.group_id)
                     ]
                     db.add_all(functions)

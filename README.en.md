@@ -4,7 +4,7 @@
   <br/><br/>
   <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
@@ -185,7 +185,7 @@ For detailed API documentation, visit the `/docs` endpoint.
 ## 📌 Important Notes
 
 - Requires Python 3.8 or higher
-- Uses MySQL database by default; modify the connection string for other databases
+- Uses PostgreSQL database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
 - In production, update sensitive information in `.env` file (keys, database passwords, etc.)
 - Permission validation and gateway interception require project-specific configuration
 
