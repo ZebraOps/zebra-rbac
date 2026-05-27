@@ -2,9 +2,10 @@
   <h1>Zebra-RBAC</h1>
   <span><a href="./README.md">Chinese</a> | English</span>
   <br/><br/>
-  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/SQLAlchemy-2.0-CC2927?logo=sqlalchemy&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
@@ -21,24 +22,33 @@
 
 ## ✨ Core Features
 
-- **User/Role/Permission Grouping** - Support complex permission organization structures across multiple systems and departments
-- **RESTful API** - Unified and easy-to-use API standards with automatic documentation
-- **High Extensibility** - Designed on FastAPI for easy secondary development and integration
-- **Secure Authentication** - Support JWT login authentication and permission validation
-- **Database Migration** - Built-in Alembic migration scripts with multi-environment adaptation
-- **Auto Documentation** - Swagger/ReDoc automatic generation for quick integration
+- 🎯 **Three-Level Permission Model** — Menu permissions (page visibility) + Function permissions (API endpoints) + Component permissions (buttons/elements)
+- 🔐 **JWT Authentication** — HS256 algorithm, automatic token generation & validation, seamless integration with ZebraGateway
+- 🌳 **Tree-structured Menus** — Support unlimited nested menu hierarchy, auto-generate frontend dynamic routes
+- 🏢 **Organization Structure** — Multi-dimensional management (departments/positions/jobs), support user multi-organization membership
+- 🚀 **Async Architecture** — FastAPI + SQLAlchemy 2.0 AsyncSession, high-performance async I/O
+- 📋 **RESTful API** — Unified response format, auto-validation, Swagger/ReDoc documentation
+- 🔄 **Database Migration** — Complete Alembic migration chain (14 steps), migrated from MySQL to PostgreSQL
+- 🛡️ **Gateway Integration** — Provides `/api/authorization` endpoint for ZebraGateway, returns complete permission data
+- 📊 **Initialization Scripts** — Auto-create tables, admin user, and default permission data
+- ⚡ **High Extensibility** — Modular design (CRUD/Schemas/Models separation), easy for secondary development
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Backend Framework**: FastAPI
-- **ORM**: SQLAlchemy
-- **Data Validation**: Pydantic
-- **Database Migration**: Alembic
-- **Authentication**: JWT
-- **Runtime Environment**: Python 3.8+
-- **Development Server**: Uvicorn
+| Category           | Technology / Version                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| **Language**       | Python 3.12                                                                                      |
+| **Web Framework**  | [FastAPI](https://fastapi.tiangolo.com/) 0.115 (async ASGI framework)                           |
+| **ORM**            | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession (async session)                    |
+| **Database Driver**| [psycopg2-binary](https://www.psycopg.org/) 2.9.10 (PostgreSQL driver)                          |
+| **Database**       | PostgreSQL 17 (`zebra_rbac` database, migrated from MySQL)                                       |
+| **Data Validation**| [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                               |
+| **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (14-step migration chain)                       |
+| **Authentication** | JWT (HS256 algorithm), [python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
+| **ASGI Server**    | [Uvicorn](https://www.uvicorn.org/) 0.34 (production: Gunicorn + Uvicorn workers recommended)   |
+| **Dependency Mgmt**| pip + requirements.txt (virtual environment recommended)                                         |
 
 ---
 
@@ -103,21 +113,70 @@ After starting the service, access the following URLs to view API documentation:
 ```
 ZebraRBAC/
 ├── app/
-│   ├── api/         # API route definitions
-│   ├── core/        # Core project configuration
-│   ├── crud/        # Database CRUD operations
-│   ├── db/          # Database configuration
-│   ├── models/      # SQLAlchemy data models
-│   ├── schemas/     # Pydantic models
-│   └── utils/       # Utility functions
-├── migrations/      # Database migration files
-├── alembic.ini      # Alembic configuration file
-├── requirements.txt # Dependency list
-├── .env.example     # Environment variable template
-├── init_db.py       # Database initialization script
-├── create_admin.py  # Admin creation script
-├── create_initial_data.py # Initial data script
-└── README.md        # Project documentation
+│   ├── main.py                   # FastAPI entry (lifespan, CORS, route mounting)
+│   ├── api/                      # API route definitions
+│   │   ├── dependencies.py       # Dependency injection (JWT auth, current user)
+│   │   └── v1/
+│   │       ├── router.py         # Route registration (aggregate all endpoints)
+│   │       └── endpoints/        # Module API endpoints
+│   │           ├── login.py             # Login / Token refresh
+│   │           ├── users.py             # User CRUD
+│   │           ├── roles.py             # Role CRUD
+│   │           ├── menus.py             # Menu CRUD (tree hierarchy)
+│   │           ├── functions.py         # Function permissions CRUD (Method + URI)
+│   │           ├── components.py        # Component permissions CRUD (buttons/elements)
+│   │           ├── groups.py            # User group CRUD
+│   │           ├── organizations.py     # Organization CRUD (departments)
+│   │           ├── positions.py         # Position CRUD
+│   │           ├── jobs.py              # Job CRUD
+│   │           ├── user_organizations.py# User-organization relation
+│   │           ├── authorization.py     # ⚡ Gateway auth endpoint (returns full permissions)
+│   │           └── route.py             # ⚡ Frontend dynamic routes endpoint (menu tree)
+│   ├── core/                     # Core configuration
+│   │   ├── config.py             # pydantic-settings config (.env auto-read)
+│   │   ├── security.py           # JWT encrypt/decrypt, password hash
+│   │   ├── dependencies.py       # FastAPI dependency injection (DB session)
+│   │   └── init_handler.py       # System initialization (create tables, default data)
+│   ├── crud/                     # Data access layer (CRUD operations)
+│   │   ├── base.py               # Base CRUD class (generic)
+│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   │   ├── organization.py / position.py / job.py / group.py
+│   │   └── user_organization.py
+│   ├── db/                       # Database configuration
+│   │   ├── session.py            # AsyncSession factory (async_sessionmaker)
+│   │   └── init_db.py            # Database initialization (import all models)
+│   ├── middleware/               # Middleware
+│   │   └── request_timer.py      # Request duration logging
+│   ├── models/                   # SQLAlchemy ORM models
+│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   │   ├── organization.py / position.py / job.py / group.py
+│   │   ├── user_role.py          # Many-to-many relation table
+│   │   ├── role_menu.py          # Role-menu permission
+│   │   ├── role_function.py      # Role-function permission
+│   │   ├── role_component.py     # Role-component permission
+│   │   ├── user_organization.py  # User-organization relation
+│   │   └── user_job.py           # User-job relation
+│   ├── schemas/                  # Pydantic request/response schemas
+│   │   ├── response.py           # Unified response format
+│   │   ├── token.py              # JWT Token schema
+│   │   └── [modules].py          # Request/response data models
+│   └── utils/                    # Utility functions
+├── migrations/                   # Alembic database migrations
+│   ├── env.py                    # Alembic environment config
+│   └── versions/                 # Migration version files (14-step chain)
+│       ├── a0d862cc3361_init.py  # Initialize table structure
+│       ├── 230963af0176_function_add_uri.py
+│       ├── 49fc84cf0e3e_function_model_change.py
+│       ├── a601bfea69c7_remove_menu_group_relation.py
+│       └── ...
+├── alembic.ini                   # Alembic configuration file
+├── requirements.txt              # Python dependencies
+├── .env                          # Environment variables (create manually, not in git)
+├── init_db.py                    # Database initialization script (create tables + default data)
+├── create_admin.py               # Create admin account (admin / admin123)
+├── create_initial_data.py        # Import initial permission data
+├── LICENSE                       # MIT License
+└── README.md                     # Project documentation
 ```
 
 ---
@@ -126,17 +185,32 @@ ZebraRBAC/
 
 ### 👤 User Management
 
-- User creation, update, deletion
-- User status management
+- User creation, update, deletion, status management
+- User-role binding, user-organization association
 - User grouping
 
 ### 🎭 Role Management
 
 - Role creation, update, deletion
-- Role-permission binding
-- Role inheritance
+- Role binding to menu permissions, function permissions, component permissions
 
-### 🔐 Permission Management
+### 🔐 Three-Level Permission Model
+
+| Level                  | Description                              | Association Table | Used By           |
+| ---------------------- | ---------------------------------------- | ----------------- | ----------------- |
+| Menu Permission        | Control frontend page/menu visibility (tree hierarchy) | `role_menus`      | Frontend dynamic routes |
+| Function Permission    | Control API endpoint access (Method + URI) | `role_functions`  | ZebraGateway auth |
+| Component Permission   | Control frontend button/element visibility | `role_components` | Frontend component control |
+
+### 🏢 Organization Management
+
+- Organization (department) tree structure
+- Position, job management
+- User-organization-position-job association
+
+---
+
+## 🛡️ Gateway Integration
 
 - Feature point permissions
 - Menu permissions
@@ -144,37 +218,91 @@ ZebraRBAC/
 - Interface permissions
 - Custom permission combinations
 
-### 👥 Group Management
+## 🛡️ Gateway Integration
 
-- Multi-system permission isolation
-- Cross-department permission integration
-- Flexible permission organization configuration
+ZebraRBAC provides two key endpoints for [ZebraGateway](../ZebraGateway) to call:
+
+### 🔐 `GET /api/authorization`
+
+Gateway authentication endpoint, returns complete permission data for current user:
+
+```json
+{
+  "all": false,
+  "functions": [
+    {"method": "GET", "uri": "/api/users"},
+    {"method": "POST", "uri": "/api/users"}
+  ],
+  "menus": [...],
+  "components": {"orgAddBtn": true, ...}
+}
+```
+
+- `all = true` indicates super admin, gateway allows all requests
+- `functions` used for gateway-layer API-level authorization
+- `menus` and `components` used for frontend dynamic rendering
+
+### 🗺️ `GET /api/route/getUserRoutes`
+
+Frontend dynamic route endpoint, returns visible menu tree for current user:
+
+```json
+[
+  {
+    "name": "permission",
+    "path": "/permission",
+    "meta": {"title": "Permission Management", "icon": "carbon:user-role", "order": 3, "i18nKey": "route.permission"},
+    "children": [...]
+  }
+]
+```
+
+- Automatically completes ancestor menus (if child menu has permission, parent menu auto-visible)
+- Frontend generates routes and sidebar dynamically based on this
+
+---
+
+## 📋 API Route Overview
+
+| Prefix                    | Description               |
+| ------------------------- | ------------------------- |
+| `/api/login`              | Login / Token             |
+| `/api/users`              | User management           |
+| `/api/roles`              | Role management           |
+| `/api/menus`              | Menu management           |
+| `/api/functions`          | Function permission mgmt  |
+| `/api/components`         | Component permission mgmt |
+| `/api/groups`             | User group management     |
+| `/api/organizations`      | Organization management   |
+| `/api/positions`          | Position management       |
+| `/api/jobs`               | Job management            |
+| `/api/user-organizations` | User-organization relation|
+| `/api/authorization`      | Gateway auth endpoint     |
+| `/api/route`              | Frontend dynamic routes   |
 
 ---
 
 ## 📝 Usage Examples
 
-### 1. 👤 Create a User
+### 1. 🔑 Login and Get Token
 
 ```bash
-curl -X POST http://localhost:8000/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"username": "john_doe", "email": "john@example.com", "password": "secure_password"}'
+curl -X POST http://localhost:8000/api/login/access-token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=admin&password=admin123"
 ```
 
-### 2. 🎭 Assign Role
+### 2. 🔐 Get Current User Permissions (Gateway Auth Endpoint)
 
 ```bash
-curl -X POST http://localhost:8000/api/users/1/roles \
-  -H "Authorization: Bearer <your_jwt_token>" \
-  -H "Content-Type: application/json" \
-  -d '{"role_id": 1}'
+curl http://localhost:8000/api/authorization \
+  -H "Authorization: Bearer <your_jwt_token>"
 ```
 
-### 3. 🔐 Query Permissions
+### 3. 🗂️ Get User Dynamic Menu
 
 ```bash
-curl http://localhost:8000/api/users/1/permissions \
+curl http://localhost:8000/api/route/getUserRoutes \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 
@@ -182,12 +310,66 @@ For detailed API documentation, visit the `/docs` endpoint.
 
 ---
 
-## 📌 Important Notes
+## � Relationship with Other Zebra Services
 
-- Requires Python 3.8 or higher
-- Uses PostgreSQL database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
-- In production, update sensitive information in `.env` file (keys, database passwords, etc.)
-- Permission validation and gateway interception require project-specific configuration
+```
+ZebraAdmin (React 19)         ← Frontend management interface
+    │  Ant Design 5 + TailwindCSS 4
+    │  Three-level permissions: Dynamic menu + Component permissions
+    │
+    │  HTTP (all requests through gateway)
+    ▼
+ZebraGateway (Go + Gin)       ← API Gateway
+    │  JWT validation + Function permission check
+    │  Dynamic route hot-reload
+    │  Calls ZebraRBAC for permissions
+    │
+    ├──► ZebraRBAC (This Project)     ← Permission Management Center
+    │    Python 3.12 + FastAPI 0.115
+    │    Provides two key endpoints:
+    │      • /api/authorization     ← Gateway auth (returns full permissions)
+    │      • /api/route/getUserRoutes ← Frontend dynamic routes (menu tree)
+    │
+    ├──► ZebraCICD (Go)           ← CI/CD Management
+    │
+    └──► Other backend services    ← Business services
+
+ZebraDeployment               ← Docker Compose Infrastructure
+    ├── PostgreSQL 17          ← Data persistence
+    │   ├── zebra_rbac         ← Permission data (migrated from MySQL)
+    │   └── zebra_gateway      ← Route config
+    ├── GitLab CE 18.5
+    ├── Jenkins 2.506
+    └── Harbor 2.13
+```
+
+### Three-Level Permission Model Details
+
+| Level                  | Description                              | Storage Table     | Validation Point   | Frontend Usage               |
+| ---------------------- | ---------------------------------------- | ----------------- | ------------------ | ---------------------------- |
+| **Menu Permission**    | Control page/menu visibility (tree)      | `role_menus`      | ZebraRBAC returns  | Dynamic routes + Sidebar     |
+| **Function Permission**| Control API endpoint access (Method+URI) | `role_functions`  | ZebraGateway check | None (gateway layer)         |
+| **Component Permission**| Control button/element visibility       | `role_components` | ZebraRBAC returns  | `usePermission` Hook control |
+
+**Permission Flow**:
+
+1. User login to ZebraRBAC → Returns JWT Token
+2. Frontend calls `/api/route/getUserRoutes` with Token → Gets menu tree, generates dynamic routes
+3. Frontend makes business request → ZebraGateway validates JWT → Calls `/api/authorization` for permissions → Checks function permissions
+4. Frontend page uses `usePermission` Hook → Controls button show/hide based on component permissions
+
+---
+
+## �📌 Important Notes
+
+- Requires **Python 3.12** or higher (virtual environment venv recommended)
+- Uses **PostgreSQL 17** database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
+- Database **migrated from MySQL to PostgreSQL**, connection string format: `postgresql+psycopg2://user:pass@host/db`
+- **`SECRET_KEY` must match ZebraGateway's `JWTSecret`**, otherwise the gateway cannot verify tokens
+- In production, update sensitive information in `.env` file (keys, database passwords, etc.) via environment variables
+- Works with frontend [ZebraAdmin](../ZebraAdmin), all requests proxied through [ZebraGateway](../ZebraGateway)
+- Before first startup, execute: `alembic upgrade head` → `python init_db.py` → `python create_admin.py`
+- Default admin account: `admin` / `admin123` (change password immediately in production)
 
 ---
 

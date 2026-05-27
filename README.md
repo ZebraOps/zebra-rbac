@@ -2,9 +2,10 @@
   <h1>Zebra-RBAC</h1>
   <span>中文 | <a href="./README.en.md">English</a></span>
   <br/><br/>
-  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/SQLAlchemy-2.0-CC2927?logo=sqlalchemy&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-green" />
 </div>
@@ -21,25 +22,33 @@
 
 ## ✨ 核心特性
 
-- **用户/角色/权限分组** - 支持多系统、跨部门复杂权限组织结构
-- **RESTful API** - 统一易用 API 规范，自动化文档
-- **高扩展性** - 基于 FastAPI 设计，便于二次开发和集成
-- **安全认证** - 支持 JWT 登录认证和权限校验
-- **数据库迁移** - 内置 Alembic 迁移脚本及多环境适配
-- **自动文档** - Swagger/ReDoc 自动生成，快速集成
+- 🎯 **三级权限模型** — 菜单权限（页面可见性）+ 功能权限（API 接口）+ 组件权限（按钮/元素）
+- 🔐 **JWT 认证** — HS256 算法，Token 自动生成与验证，与 ZebraGateway 无缝集成
+- 🌳 **树形菜单** — 支持无限层级菜单树，前端动态路由自动生成
+- 🏢 **组织架构** — 部门/岗位/职位多维度管理，支持用户多组织归属
+- 🚀 **异步架构** — FastAPI + SQLAlchemy 2.0 AsyncSession，高性能异步 I/O
+- 📋 **RESTful API** — 统一响应格式，自动校验，Swagger/ReDoc 文档
+- 🔄 **数据库迁移** — Alembic 完整迁移链（14 步），已从 MySQL 迁移至 PostgreSQL
+- 🛡️ **网关集成** — 提供 `/api/authorization` 接口供 ZebraGateway 调用，返回完整权限数据
+- 📊 **初始化脚本** — 自动建表、创建管理员、导入默认权限数据
+- ⚡ **高扩展性** — 模块化设计（CRUD/Schemas/Models 分离），易于二次开发
 
 ---
 
 ## 🛠️ 技术栈
 
-- **后端框架**：FastAPI
-- **ORM**：SQLAlchemy
-- **数据校验**：Pydantic v2 + pydantic-settings
-- **数据库迁移**：Alembic
-- **数据库**：PostgreSQL（`zebra_rbac`）
-- **认证方式**：JWT（HS256）
-- **运行环境**：Python 3.8+
-- **开发服务器**：Uvicorn
+| 类别           | 技术 / 版本                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| **语言**       | Python 3.12                                                                                     |
+| **Web 框架**   | [FastAPI](https://fastapi.tiangolo.com/) 0.115（异步 ASGI 框架）                               |
+| **ORM**        | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession（异步会话）                       |
+| **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 驱动）                          |
+| **数据库**     | PostgreSQL 17（`zebra_rbac` 库，已从 MySQL 迁移）                                              |
+| **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                              |
+| **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（14 步迁移链）                                 |
+| **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
+| **ASGI 服务器**| [Uvicorn](https://www.uvicorn.org/) 0.34（生产建议 Gunicorn + Uvicorn workers）                |
+| **依赖管理**   | pip + requirements.txt（推荐使用虚拟环境）                                                      |
 
 ---
 
@@ -110,42 +119,70 @@ uvicorn app.main:app --reload --host 192.168.10.118 --port 8000
 ```
 ZebraRBAC/
 ├── app/
-│   ├── main.py      # FastAPI 入口（lifespan、CORS、路由挂载）
-│   ├── api/         # API 路由定义
+│   ├── main.py                   # FastAPI 入口（lifespan、CORS、路由挂载）
+│   ├── api/                      # API 路由定义
+│   │   ├── dependencies.py       # 依赖注入（JWT 认证、当前用户）
 │   │   └── v1/
-│   │       ├── router.py       # 路由注册
-│   │       └── endpoints/      # 各模块端点
-│   │           ├── login.py          # 登录 / Token 刷新
-│   │           ├── users.py          # 用户 CRUD
-│   │           ├── roles.py          # 角色 CRUD
-│   │           ├── menus.py          # 菜单 CRUD
-│   │           ├── functions.py      # 功能权限 CRUD
-│   │           ├── components.py     # 组件权限 CRUD
-│   │           ├── groups.py         # 用户组 CRUD
-│   │           ├── organizations.py  # 组织 CRUD
-│   │           ├── positions.py      # 岗位 CRUD
-│   │           ├── jobs.py           # 职位 CRUD
-│   │           ├── user_organizations.py  # 用户-组织关系
-│   │           ├── authorization.py  # 网关鉴权接口
-│   │           └── route.py          # 前端动态路由接口
-│   ├── core/        # 项目核心配置（Settings、JWT、初始化）
-│   ├── crud/        # 数据库 CRUD 操作
-│   ├── db/          # 数据库会话配置
-│   ├── middleware/   # 中间件（请求计时等）
-│   ├── models/      # SQLAlchemy 数据模型
+│   │       ├── router.py         # 路由注册（聚合所有 endpoints）
+│   │       └── endpoints/        # 各模块 API 端点
+│   │           ├── login.py             # 登录 / Token 刷新
+│   │           ├── users.py             # 用户 CRUD
+│   │           ├── roles.py             # 角色 CRUD
+│   │           ├── menus.py             # 菜单 CRUD（树形层级）
+│   │           ├── functions.py         # 功能权限 CRUD（Method + URI）
+│   │           ├── components.py        # 组件权限 CRUD（按钮/元素）
+│   │           ├── groups.py            # 用户组 CRUD
+│   │           ├── organizations.py     # 组织 CRUD（部门）
+│   │           ├── positions.py         # 岗位 CRUD
+│   │           ├── jobs.py              # 职位 CRUD
+│   │           ├── user_organizations.py# 用户-组织关系
+│   │           ├── authorization.py     # ⚡ 网关鉴权接口（返回完整权限）
+│   │           └── route.py             # ⚡ 前端动态路由接口（菜单树）
+│   ├── core/                     # 核心配置
+│   │   ├── config.py             # pydantic-settings 配置（.env 自动读取）
+│   │   ├── security.py           # JWT 加密/解密、密码哈希
+│   │   ├── dependencies.py       # FastAPI 依赖注入（数据库会话）
+│   │   └── init_handler.py       # 系统初始化（建表、默认数据）
+│   ├── crud/                     # 数据访问层（CRUD 操作）
+│   │   ├── base.py               # 基础 CRUD 类（泛型）
 │   │   ├── user.py / role.py / menu.py / function.py / component.py
 │   │   ├── organization.py / position.py / job.py / group.py
-│   │   └── user_role.py / role_menu.py / role_function.py / role_component.py
-│   ├── schemas/     # Pydantic 请求/响应模型
-│   └── utils/       # 工具函数
-├── migrations/      # Alembic 数据库迁移文件
-├── alembic.ini      # Alembic 配置文件
-├── requirements.txt # 依赖清单
-├── .env             # 环境变量（不入版本库）
-├── init_db.py       # 数据库初始化脚本
-├── create_admin.py  # 管理员创建脚本
-├── create_initial_data.py # 初始数据脚本
-└── README.md
+│   │   └── user_organization.py
+│   ├── db/                       # 数据库配置
+│   │   ├── session.py            # AsyncSession 工厂（async_sessionmaker）
+│   │   └── init_db.py            # 数据库初始化（导入所有模型）
+│   ├── middleware/               # 中间件
+│   │   └── request_timer.py      # 请求耗时记录
+│   ├── models/                   # SQLAlchemy ORM 模型
+│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   │   ├── organization.py / position.py / job.py / group.py
+│   │   ├── user_role.py          # 多对多关联表
+│   │   ├── role_menu.py          # 角色-菜单权限
+│   │   ├── role_function.py      # 角色-功能权限
+│   │   ├── role_component.py     # 角色-组件权限
+│   │   ├── user_organization.py  # 用户-组织关系
+│   │   └── user_job.py           # 用户-职位关系
+│   ├── schemas/                  # Pydantic 请求/响应 Schema
+│   │   ├── response.py           # 统一响应格式
+│   │   ├── token.py              # JWT Token Schema
+│   │   └── [各模块].py           # 请求/响应数据模型
+│   └── utils/                    # 工具函数
+├── migrations/                   # Alembic 数据库迁移
+│   ├── env.py                    # Alembic 环境配置
+│   └── versions/                 # 迁移版本文件（14 步迁移链）
+│       ├── a0d862cc3361_init.py  # 初始化表结构
+│       ├── 230963af0176_function_add_uri.py
+│       ├── 49fc84cf0e3e_function_model_change.py
+│       ├── a601bfea69c7_菜单移除group关联关系.py
+│       └── ...
+├── alembic.ini                   # Alembic 配置文件
+├── requirements.txt              # Python 依赖清单
+├── .env                          # 环境变量配置（需手动创建，不入 git）
+├── init_db.py                    # 数据库初始化脚本（建表 + 默认数据）
+├── create_admin.py               # 创建管理员账号（admin / admin123）
+├── create_initial_data.py        # 导入初始权限数据
+├── LICENSE                       # MIT 开源协议
+└── README.md                     # 项目文档
 ```
 
 ---
@@ -267,13 +304,66 @@ curl http://localhost:8000/api/route/getUserRoutes \
 
 ---
 
-## 📌 注意事项
+## � 与其他 Zebra 服务的关系
 
-- 需要 Python 3.8 及以上版本
-- 使用 PostgreSQL 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
-- `SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致，否则网关无法验证 Token
-- 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等）
+```
+ZebraAdmin (React 19)         ← 前端管理界面
+    │  Ant Design 5 + TailwindCSS 4
+    │  三级权限：动态菜单 + 组件权限
+    │
+    │  HTTP (所有请求经过网关)
+    ▼
+ZebraGateway (Go + Gin)       ← API 网关
+    │  JWT 验证 + 功能权限校验
+    │  动态路由热更新
+    │  调用 ZebraRBAC 获取权限
+    │
+    ├──► ZebraRBAC (本项目)       ← 权限管理中心
+    │    Python 3.12 + FastAPI 0.115
+    │    提供两个关键接口：
+    │      • /api/authorization     ← 网关鉴权（返回完整权限）
+    │      • /api/route/getUserRoutes ← 前端动态路由（菜单树）
+    │
+    ├──► ZebraCICD (Go)           ← CI/CD 管理
+    │
+    └──► 其他后端服务               ← 业务服务
+
+ZebraDeployment               ← Docker Compose 基础设施
+    ├── PostgreSQL 17          ← 数据持久化
+    │   ├── zebra_rbac         ← 权限数据（已从 MySQL 迁移）
+    │   └── zebra_gateway      ← 路由配置
+    ├── GitLab CE 18.5
+    ├── Jenkins 2.506
+    └── Harbor 2.13
+```
+
+### 三级权限模型详解
+
+| 级别         | 说明                           | 存储表            | 校验位置          | 前端使用                     |
+| ------------ | ------------------------------ | ----------------- | ----------------- | ---------------------------- |
+| **菜单权限** | 控制页面/菜单可见性（树形层级）| `role_menus`      | ZebraRBAC 返回    | 动态路由 + 侧边栏            |
+| **功能权限** | 控制 API 接口访问（Method+URI）| `role_functions`  | ZebraGateway 校验 | 无（网关层拦截）             |
+| **组件权限** | 控制按钮/元素可见性            | `role_components` | ZebraRBAC 返回    | `usePermission` Hook 控制    |
+
+**权限流转流程**：
+
+1. 用户登录 ZebraRBAC → 返回 JWT Token
+2. 前端携带 Token 调用 `/api/route/getUserRoutes` → 获取菜单树，动态生成路由
+3. 前端发起业务请求 → ZebraGateway 验证 JWT → 调用 `/api/authorization` 获取权限 → 校验功能权限
+4. 前端页面使用 `usePermission` Hook → 根据组件权限控制按钮显示/隐藏
+
+---
+
+## �📌 注意事项
+
+- 需要 **Python 3.12** 及以上版本（推荐使用虚拟环境 venv）
+- 使用 **PostgreSQL 17** 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
+- 数据库已从 **MySQL 迁移至 PostgreSQL**，连接字符串格式：`postgresql+psycopg2://user:pass@host/db`
+- **`SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致**，否则网关无法验证 Token
+- 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等），通过环境变量注入
 - 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理
+- 首次启动前需执行：`alembic upgrade head` → `python init_db.py` → `python create_admin.py`
+- 默认管理员账号：`admin` / `admin123`（生产环境请立即修改密码）
 
 ---
 
