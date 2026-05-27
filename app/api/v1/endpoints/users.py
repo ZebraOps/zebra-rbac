@@ -16,9 +16,13 @@ def read_users(
         db: Session = Depends(get_db),
         username: Optional[str] = Query(None),
         nickname: Optional[str] = Query(None),
+        email: Optional[str] = Query(None),
+        tel: Optional[str] = Query(None),
+        department: Optional[str] = Query(None),
+        superuser: Optional[str] = Query(None),
         current: int = 0,
         size: int = 100,
-        status: Optional[str] = "0",
+        status: Optional[str] = "all",
         key: Optional[str] = None,
         value: Optional[str] = None,
         is_all: bool = Query(False, alias="isAll"),
@@ -27,7 +31,7 @@ def read_users(
     """
     获取用户列表
     """
-    if (key and value) or username or nickname:
+    if (key and value) or username or nickname or email or tel or department or superuser:
         users, total = crud.user.search(db,
                                         key=key,
                                         value=value,
@@ -35,7 +39,11 @@ def read_users(
                                         limit=size,
                                         status=status,
                                         username=username,
-                                        nickname=nickname
+                                        nickname=nickname,
+                                        email=email,
+                                        tel=tel,
+                                        department=department,
+                                        superuser=superuser,
                                         )
     else:
         if is_all:

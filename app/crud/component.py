@@ -12,6 +12,11 @@ class CRUDComponent:
             component_id: int) -> Optional[Component]:
         return db.query(Component).filter(Component.component_id == component_id).first()
 
+    def get_by_name(self,
+                    db: Session,
+                    name: str) -> Optional[Component]:
+        return db.query(Component).filter(Component.component_name == name).first()
+
     def get_by_name_and_group(self,
                               db: Session,
                               name: str,
@@ -35,12 +40,15 @@ class CRUDComponent:
                   skip: int = 0,
                   limit: int = 100,
                   name: Optional[str] = None,
-                  status: Optional[str] = None) -> Tuple[list[type[Component]], int]:
+                  status: Optional[str] = None,
+                  group_id: Optional[int] = None) -> Tuple[list[type[Component]], int]:
         query = db.query(Component)
         if name:
             query = query.filter(Component.component_name.ilike(f"%{name}%"))
         if status:
             query = query.filter(Component.status == status)
+        if group_id:
+            query = query.filter(Component.group_id == group_id)
         total = query.count()
         comp = query.order_by(Component.component_id).offset(skip).limit(limit).all()
         return comp, total
@@ -51,6 +59,7 @@ class CRUDComponent:
                obj_in: ComponentCreate) -> Component:
         db_obj = Component(
             component_name=obj_in.component_name,
+            comp_desc=obj_in.comp_desc,
             group_id=obj_in.group_id,
             status="0",
             group=""  # 兼容旧数据

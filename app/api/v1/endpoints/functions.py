@@ -76,6 +76,69 @@ def create_function(
     return Response(data=function, message="接口创建成功")
 
 
+@router.post("/sync", response_model=Response[schemas.FunctionSyncResult])
+def sync_functions(
+        *,
+        db: Session = Depends(get_db),
+        items: List[schemas.FunctionSyncItem],
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """按 (method_type, uri) 做 upsert；group_name 对应分组不存在则自动创建"""
+    from app.models.group import Group
+    from app.models.function import Function as FunctionModel
+
+    created = 0
+    updated = 0
+    skipped = 0
+    group_cache: dict = {}
+
+    for item in items:
+        # 查分组（带缓存）
+        if item.group_name not in group_cache:
+            group_cache[item.group_name] = db.query(Group).filter(
+                Group.group_name == item.group_name
+            ).first()
+        group = group_cache[item.group_name]
+        if not group:
+            # 分组不存在时自动创建
+            group = Group(group_name=item.group_name, status='0')
+            db.add(group)
+            db.flush()  # 获取 group_id
+            group_cache[item.group_name] = group
+
+        method = item.method_type.upper()
+        existing = crud.function.get_by_uri_and_method(db, uri=item.uri, method_type=method)
+        if existing:
+            crud.function.update(db, db_obj=existing, obj_in={
+                'func_name': item.func_name,
+                'group_id': group.group_id,
+                'group': group.group_name,
+            })
+            updated += 1
+        else:
+            # 防止 func_name 唯一约束冲突（同名但不同 URI 的功能已存在）
+            name_conflict = db.query(FunctionModel).filter(
+                FunctionModel.func_name == item.func_name
+            ).first()
+            if name_conflict:
+                skipped += 1
+                continue
+            crud.function.create(db, obj_in=schemas.FunctionCreate(
+                func_name=item.func_name,
+                uri=item.uri,
+                method_type=method,
+                group_id=group.group_id,
+                group=group.group_name,
+                status='0',
+            ))
+            created += 1
+
+    return Response(
+        data=schemas.FunctionSyncResult(created=created, updated=updated, skipped=skipped),
+        message="功能同步成功"
+    )
+
+
 @router.get("/{func_id}", response_model=Response[schemas.Function])
 def read_function(
         *,

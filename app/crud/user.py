@@ -31,10 +31,10 @@ class CRUDUser:
     def get_multi(self, db: Session, *,
                   skip: int = 0,
                   limit: int = 100,
-                  status: Optional[str] = "") -> tuple[List[User], int]:
+                  status: Optional[str] = "all") -> tuple[List[User], int]:
         query = db.query(User)
-        if status != "all":
-            query = query.filter()
+        if status and status != "all":
+            query = query.filter(User.status == status)
         total = query.count()
         users = query.offset(skip).limit(limit).all()
         for user in users:
@@ -51,11 +51,15 @@ class CRUDUser:
                 value: Optional[str] = None,
                 username: Optional[str] = None,
                 nickname: Optional[str] = None,
+                email: Optional[str] = None,
+                tel: Optional[str] = None,
+                department: Optional[str] = None,
+                superuser: Optional[str] = None,
                 skip: int = 0,
                 limit: int = 100,
-                status: str = "0") -> tuple[List[User], int]:
+                status: Optional[str] = "all") -> tuple[List[User], int]:
         query = db.query(User)
-        if status != "all":
+        if status and status != "all":
             query = query.filter(User.status == status)
 
         # 处理 key/value 搜索
@@ -65,6 +69,14 @@ class CRUDUser:
             query = query.filter(User.username.ilike(f"%{username}%"))
         if nickname:
             query = query.filter(User.nickname.ilike(f"%{nickname}%"))
+        if email:
+            query = query.filter(User.email.ilike(f"%{email}%"))
+        if tel:
+            query = query.filter(User.tel.ilike(f"%{tel}%"))
+        if department:
+            query = query.filter(User.department.ilike(f"%{department}%"))
+        if superuser is not None and superuser != "":
+            query = query.filter(User.superuser == superuser)
 
         total = query.count()
         users = query.offset(skip).limit(limit).all()

@@ -64,6 +64,7 @@ class CRUDRole:
         group_name = group.group_name if group else ""
         db_obj = Role(
             role_name=obj_in.role_name,
+            role_desc=obj_in.role_desc,
             group_id=obj_in.group_id,
             status="0",
             group=group_name,

@@ -5,7 +5,7 @@ from pydantic import BaseModel, field_serializer, validator
 
 class OrganizationBase(BaseModel):
     org_name: str
-    org_code: str
+    org_code: Optional[str] = None
     org_type: Optional[int] = 1  # 1-组织，2-部门，3-团队
     parent_id: Optional[int] = None
     level: Optional[int] = None

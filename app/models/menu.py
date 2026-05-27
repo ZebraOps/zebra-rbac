@@ -9,6 +9,7 @@ class Menu(Base):
     __tablename__ = "menus"
 
     menu_id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    menu_key = Column(String(100), unique=True, nullable=True, index=True, comment="菜单标识键")
     menu_name = Column(String(50), unique=True, index=True, comment="菜单名称")
     path = Column(String(256), unique=True, index=True, nullable=True, comment="菜单地址")
     status = Column(String(5), default="0", comment="状态：0-正常，1-禁用")

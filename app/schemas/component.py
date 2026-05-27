@@ -5,6 +5,7 @@ from pydantic import BaseModel, field_serializer
 
 class ComponentBase(BaseModel):
     component_name: str
+    comp_desc: Optional[str] = None
 
 
 class ComponentCreate(ComponentBase):
@@ -13,12 +14,14 @@ class ComponentCreate(ComponentBase):
 
 class ComponentUpdate(BaseModel):
     component_name: Optional[str] = None
+    comp_desc: Optional[str] = None
     group_id: Optional[int] = None
     status: Optional[str] = None
 
 
 class ComponentInDB(ComponentBase):
     component_id: Optional[int] = None
+    comp_desc: Optional[str] = None
     status: Optional[str] = None
     group: Optional[str] = None
     group_id: Optional[int] = None
@@ -44,3 +47,15 @@ class ComponentInDB(ComponentBase):
 
 class Component(ComponentInDB):
     pass
+
+
+class ComponentSyncItem(BaseModel):
+    component_name: str
+    comp_desc: str
+    group_name: str
+
+
+class ComponentSyncResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int

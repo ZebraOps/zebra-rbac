@@ -50,3 +50,17 @@ class FunctionInDB(FunctionBase):
 class Function(FunctionInDB):
     class Config:
         from_attributes = True
+
+
+class FunctionSyncItem(BaseModel):
+    """同步功能点时传入的单条数据"""
+    func_name: str
+    uri: str
+    method_type: str
+    group_name: str
+
+
+class FunctionSyncResult(BaseModel):
+    created: int
+    updated: int
+    skipped: int

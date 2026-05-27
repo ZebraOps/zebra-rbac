@@ -16,6 +16,7 @@ def read_components(
         db: Session = Depends(get_db),
         name: Optional[str] = None,
         status: Optional[str] = None,
+        group_id: Optional[int] = None,
         current: int = 0,
         size: int = 100,
         current_user: models.User = Depends(get_current_active_user),
@@ -23,7 +24,7 @@ def read_components(
     """
     获取组件列表
     """
-    component, total = crud.component.get_multi(db, skip=current, limit=size, name=name, status=status)
+    component, total = crud.component.get_multi(db, skip=current, limit=size, name=name, status=status, group_id=group_id)
     page_data = PageData(
         total=total,
         records=component
@@ -57,6 +58,9 @@ def create_component(
         )
 
     component = crud.component.create(db, obj_in=component_in)
+    component.group = group.group_name
+    db.commit()
+    db.refresh(component)
     return Response(data=component, message="创建组件成功")
 
 
@@ -97,10 +101,10 @@ def update_component(
             detail="组件不存在"
         )
 
-    # 如果要更新分组，检查分组是否存在
+    new_group = None
     if component_in.group_id and component_in.group_id != component.group_id:
-        group = crud.group.get(db, group_id=component_in.group_id)
-        if not group:
+        new_group = crud.group.get(db, group_id=component_in.group_id)
+        if not new_group:
             raise HTTPException(
                 status_code=404,
                 detail="分组不存在"
@@ -116,7 +120,10 @@ def update_component(
                 detail="组件名称在该分组内已存在"
             )
 
-    component = crud.component.update(db, db_obj=component, obj_in=component_in)
+    update_data = component_in.model_dump(exclude_unset=True)
+    if new_group:
+        update_data['group'] = new_group.group_name
+    component = crud.component.update(db, db_obj=component, obj_in=update_data)
     return Response(data=component, message="更新组件成功")
 
 
@@ -146,3 +153,59 @@ def delete_component(
 
     component = crud.component.remove(db, component_id=component_id)
     return Response(data=component, message="删除组件成功")
+
+
+@router.post("/sync", response_model=Response[schemas.ComponentSyncResult])
+def sync_components(
+        *,
+        db: Session = Depends(get_db),
+        items: List[schemas.ComponentSyncItem],
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """按 component_name 做 upsert；group_name 对应分组不存在则自动创建"""
+    from app.models.group import Group
+    from app.models.component import Component as ComponentModel
+
+    created = 0
+    updated = 0
+    skipped = 0
+    group_cache: dict = {}
+
+    for item in items:
+        # 查分组（带缓存）
+        if item.group_name not in group_cache:
+            group_cache[item.group_name] = db.query(Group).filter(
+                Group.group_name == item.group_name
+            ).first()
+        group = group_cache[item.group_name]
+        if not group:
+            # 分组不存在时自动创建
+            group = Group(group_name=item.group_name, status='0')
+            db.add(group)
+            db.flush()  # 获取 group_id
+            group_cache[item.group_name] = group
+
+        # 按 component_name 查找已存在的记录
+        existing = crud.component.get_by_name(db, name=item.component_name)
+        if existing:
+            # 更新：修改分组、描述
+            crud.component.update(db, db_obj=existing, obj_in={
+                'comp_desc': item.comp_desc,
+                'group_id': group.group_id,
+                'group': group.group_name,
+            })
+            updated += 1
+        else:
+            # 创建新记录
+            crud.component.create(db, obj_in=schemas.ComponentCreate(
+                component_name=item.component_name,
+                comp_desc=item.comp_desc,
+                group_id=group.group_id,
+            ))
+            created += 1
+        db.commit()
+
+    return Response(
+        data=schemas.ComponentSyncResult(created=created, updated=updated, skipped=skipped),
+        message="组件同步成功"
+    )

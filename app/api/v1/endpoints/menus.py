@@ -46,6 +46,62 @@ def read_menus_tree(
     return Response(data=menus_tree, message="获取菜单树成功")
 
 
+@router.post("/sync", response_model=Response[schemas.MenuSyncResult])
+def sync_menus(
+        *,
+        db: Session = Depends(get_db),
+        items: List[schemas.MenuSyncItem],
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """将前端静态菜单树同步到数据库（按 menu_key 做 upsert，兼容已存在但无 key 的菜单）"""
+    created = 0
+    updated = 0
+    key_to_id: dict = {}
+
+    def _find_existing(item: schemas.MenuSyncItem):
+        """先按 menu_key 查，找不到再按 menu_name 兜底"""
+        by_key = crud.menu.get_by_key(db, key=item.menu_key)
+        if by_key:
+            return by_key
+        return crud.menu.get_by_name(db, name=item.menu_name)
+
+    # 第一遍：收集已存在菜单的 ID 映射（包含无 key 但同名的菜单）
+    for item in items:
+        existing = _find_existing(item)
+        if existing:
+            key_to_id[item.menu_key] = existing.menu_id
+
+    # 第二遍：按顺序 upsert（DFS 顺序保证父节点先于子节点）
+    for item in items:
+        parent_id = key_to_id.get(item.parent_key) if item.parent_key else None
+        existing = _find_existing(item)
+        if existing:
+            crud.menu.update(db, db_obj=existing, obj_in={
+                'menu_key': item.menu_key,
+                'menu_name': item.menu_name,
+                'path': item.path,
+                'icon': item.icon,
+                'order_num': item.order_num,
+                'parent_id': parent_id,
+            })
+            key_to_id[item.menu_key] = existing.menu_id
+            updated += 1
+        else:
+            menu = crud.menu.create(db, obj_in=schemas.MenuCreate(
+                menu_key=item.menu_key,
+                menu_name=item.menu_name,
+                path=item.path,
+                icon=item.icon,
+                order_num=item.order_num,
+                parent_id=parent_id,
+                status='0',
+            ))
+            key_to_id[item.menu_key] = menu.menu_id
+            created += 1
+
+    return Response(data=schemas.MenuSyncResult(created=created, updated=updated), message="菜单同步成功")
+
+
 @router.post("", response_model=Response[schemas.Menu])
 def create_menu(
         *,
@@ -138,10 +194,8 @@ def delete_menu(
     """
     menu = crud.menu.get(db, menu_id=menu_id)
     if not menu:
-        raise HTTPException(
-            status_code=404,
-            detail="菜单不存在"
-        )
+        # 已被删除，幂等返回成功
+        return Response(data=None, message="菜单删除成功")
 
     # 检查是否有子菜单
     if crud.menu.get_by_parent(db, parent_id=menu_id):

@@ -106,6 +106,12 @@ class CRUDMenu(CRUDBase[Menu, MenuCreate, MenuUpdate]):
             self.model.status == "0"
         ).order_by(self.model.order_num).all()
 
+    def get_by_key(self,
+                   db: Session,
+                   key: str) -> Optional[Menu]:
+        """根据 menu_key 查找菜单"""
+        return db.query(Menu).filter(Menu.menu_key == key).first()
+
     def get(self,
             db: Session,
             menu_id: int) -> Optional[Menu]:
@@ -158,6 +164,7 @@ class CRUDMenu(CRUDBase[Menu, MenuCreate, MenuUpdate]):
                obj_in: MenuCreate) -> Menu:
         db_obj = Menu(
             menu_name=obj_in.menu_name,
+            menu_key=obj_in.menu_key,
             status="0",
             parent_id=obj_in.parent_id,
             order_num=obj_in.order_num,

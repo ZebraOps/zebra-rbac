@@ -134,9 +134,13 @@ class CRUDOrganization:
             org_code=obj_in.org_code,
             parent_id=obj_in.parent_id,
             level=obj_in.level if obj_in.level else 0,
-            order_num=obj_in.order_num
+            order_num=obj_in.order_num,
+            org_type=obj_in.org_type if obj_in.org_type else 1,
         )
         db.add(db_obj)
+        db.flush()
+        if not db_obj.org_code:
+            db_obj.org_code = f"DEP-{db_obj.org_id:02d}"
         db.commit()
         db.refresh(db_obj)
         return db_obj
