@@ -48,6 +48,7 @@
 | **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（14 步迁移链）                                 |
 | **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
 | **ASGI 服务器**| [Uvicorn](https://www.uvicorn.org/) 0.34（生产建议 Gunicorn + Uvicorn workers）                |
+| **配置中心**   | Nacos 3.x（`nacos-sdk-python` 3.2.0 + YAML 配置加载）                                          |
 | **依赖管理**   | pip + requirements.txt（推荐使用虚拟环境）                                                      |
 
 ---
@@ -84,9 +85,17 @@ PG_USER=postgres
 PG_PASSWORD=your_password
 PG_DB=zebra_rbac
 SECRET_KEY=dev-only-change-me=
+
+# 可选：Nacos 配置中心 / 服务注册
+NACOS_SERVER_ADDR=localhost:8848
+NACOS_NAMESPACE=
+NACOS_USERNAME=nacos
+NACOS_PASSWORD=nacos
 ```
 
 > `SECRET_KEY` 须与 ZebraGateway 的 `JWTSecret` 保持一致。
+>
+> `NACOS_NAMESPACE` 为空字符串时表示使用默认 `public` 命名空间。
 
 ### 4. 初始化数据库
 
@@ -99,9 +108,53 @@ python create_initial_data.py
 
 ### 5. 启动服务
 
+推荐使用项目自带启动脚本：
+
 ```bash
-uvicorn app.main:app --reload --host 192.168.10.118 --port 8000
+./start.sh
 ```
+
+启动脚本会自动：
+
+- 优先使用项目内 `venv/bin/python`
+- 注入 Nacos 连接参数
+- 以 `127.0.0.1:8000` 启动 Uvicorn
+
+如果需要手动启动，可执行：
+
+```bash
+export NACOS_SERVER_ADDR=localhost:8848
+export NACOS_NAMESPACE=
+export NACOS_USERNAME=nacos
+export NACOS_PASSWORD=nacos
+
+venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+> 如果 Nacos 中尚未导入 `zebra-rbac.yaml`，服务仍可启动，但会回退到 `.env` 和默认配置。
+
+---
+
+## 🔧 Nacos 集成
+
+ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
+
+### 当前行为
+
+- 从 Nacos 读取 `zebra-rbac.yaml`
+- 启动时注册服务 `zebra-rbac`
+- 关闭时自动注销实例
+- 当 Nacos 不可用或配置不存在时，回退到环境变量和默认值
+
+### Nacos 控制台
+
+- 控制台地址: `http://localhost:8080`
+- 服务连接地址: `localhost:8848`
+- 默认账号: `nacos / nacos`
+
+### 配置导入
+
+请先在 Nacos 中导入 `zebra-rbac.yaml`，再启动服务。导入说明见 ZebraDeployment 中的 Nacos 文档。
 
 ---
 

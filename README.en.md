@@ -48,6 +48,7 @@
 | **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (14-step migration chain)                       |
 | **Authentication** | JWT (HS256 algorithm), [python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
 | **ASGI Server**    | [Uvicorn](https://www.uvicorn.org/) 0.34 (production: Gunicorn + Uvicorn workers recommended)   |
+| **Config Center**  | Nacos 3.x (`nacos-sdk-python` 3.2.0 + YAML-based config loading)                                |
 | **Dependency Mgmt**| pip + requirements.txt (virtual environment recommended)                                         |
 
 ---
@@ -76,11 +77,25 @@ pip install -r requirements.txt
 
 ### 3. Environment Configuration
 
-- Copy `.env.example` to `.env` and fill in the necessary information
-- Generate a 32-bit random string for JWT secret key:
-  ```bash
-  cat /dev/urandom | head -c 32 | base64
-  ```
+Create a `.env` file in the project root:
+
+```env
+PG_SERVER=localhost:5432
+PG_USER=postgres
+PG_PASSWORD=your_password
+PG_DB=zebra_rbac
+SECRET_KEY=dev-only-change-me=
+
+# Optional: Nacos config center / service registration
+NACOS_SERVER_ADDR=localhost:8848
+NACOS_NAMESPACE=
+NACOS_USERNAME=nacos
+NACOS_PASSWORD=nacos
+```
+
+> `SECRET_KEY` must match ZebraGateway's JWT secret.
+>
+> Leaving `NACOS_NAMESPACE` empty uses the default `public` namespace.
 
 ### 4. Initialize Database
 
@@ -93,9 +108,53 @@ python create_initial_data.py
 
 ### 5. Start the Service
 
+Recommended: use the bundled startup script.
+
 ```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+./start.sh
 ```
+
+The script will automatically:
+
+- Prefer the project virtual environment at `venv/bin/python`
+- Inject Nacos connection variables
+- Start Uvicorn on `127.0.0.1:8000`
+
+If you want to start it manually:
+
+```bash
+export NACOS_SERVER_ADDR=localhost:8848
+export NACOS_NAMESPACE=
+export NACOS_USERNAME=nacos
+export NACOS_PASSWORD=nacos
+
+venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+> If `zebra-rbac.yaml` has not been imported into Nacos yet, the service still starts and falls back to `.env` values and built-in defaults.
+
+---
+
+## 🔧 Nacos Integration
+
+ZebraRBAC is integrated with Nacos 3.x for centralized configuration and service registration/discovery.
+
+### Current Behavior
+
+- Loads `zebra-rbac.yaml` from Nacos
+- Registers the `zebra-rbac` service on startup
+- Deregisters the instance on shutdown
+- Falls back to environment variables and defaults when Nacos is unavailable or config is missing
+
+### Nacos Endpoints
+
+- Console: `http://localhost:8080`
+- Service connection address: `localhost:8848`
+- Default credentials: `nacos / nacos`
+
+### Config Import
+
+Import `zebra-rbac.yaml` into Nacos before starting the service. See the Nacos deployment docs under ZebraDeployment for the import workflow.
 
 ---
 

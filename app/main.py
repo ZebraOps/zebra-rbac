@@ -1,4 +1,6 @@
 import logging
+import os
+import socket
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,14 +20,33 @@ user_organization.UserOrganization.model_rebuild()
 # 创建日志记录器
 logger = logging.getLogger(__name__)
 
+# 全局 Nacos 客户端实例
+nacos_client = None
+
+
+def get_local_ip() -> str:
+    """获取本机 IP 地址"""
+    try:
+        # 尝试连接外部地址以获取本机 IP（不会真正建立连接）
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Lifespan event handler for application startup and shutdown
     """
-    # Startup
+    global nacos_client
+    
+    # ==================== Startup ====================
     init_system()
+    
     # Configure logging
     logging.basicConfig(
         level=logging.INFO,
@@ -41,11 +62,81 @@ async def lifespan(app: FastAPI):
     console_handler.setFormatter(formatter)
     logging.getLogger().addHandler(console_handler)
 
-    logger.info("Application started")
+    logger.info("=" * 60)
+    logger.info("ZebraRBAC 服务启动中...")
+    logger.info("=" * 60)
+    
+    # 初始化 Nacos 客户端并注册服务
+    if settings.NACOS_SERVER_ADDR:
+        try:
+            from app.core.config_loader import create_nacos_client_from_env
+            
+            nacos_client = create_nacos_client_from_env()
+            
+            if nacos_client:
+                # 获取服务 IP 和端口
+                service_ip = os.getenv("SERVICE_IP") or get_local_ip()
+                service_port = int(os.getenv("SERVICE_PORT", "8000"))
+                
+                # 注册服务到 Nacos
+                success = nacos_client.register_service(
+                    service_name="zebra-rbac",
+                    ip=service_ip,
+                    port=service_port,
+                    metadata={
+                        "version": "1.0.0",
+                        "endpoints": "/api",
+                        "description": "ZebraRBAC 权限认证服务"
+                    },
+                    ephemeral=True,  # 临时实例，服务停止自动注销
+                    healthy=True
+                )
+                
+                if success:
+                    logger.info(f"✓ 服务注册成功: zebra-rbac ({service_ip}:{service_port})")
+                else:
+                    logger.warning("✗ 服务注册失败，将以独立模式运行")
+        except Exception as e:
+            logger.error(f"Nacos 初始化失败: {e}")
+            logger.warning("将以独立模式运行，不使用 Nacos 服务注册")
+    else:
+        logger.info("未配置 NACOS_SERVER_ADDR，跳过服务注册")
+    
+    logger.info("ZebraRBAC 服务启动完成")
+    logger.info("=" * 60)
+    
     yield
-    # Shutdown
-    logger.info("Application shutting down")
-    # Add cleanup code here if needed
+    
+    # ==================== Shutdown ====================
+    logger.info("=" * 60)
+    logger.info("ZebraRBAC 服务关闭中...")
+    
+    # 注销 Nacos 服务
+    if nacos_client:
+        try:
+            service_ip = os.getenv("SERVICE_IP") or get_local_ip()
+            service_port = int(os.getenv("SERVICE_PORT", "8000"))
+            
+            success = nacos_client.deregister_service(
+                service_name="zebra-rbac",
+                ip=service_ip,
+                port=service_port
+            )
+
+            if success:
+                logger.info("✓ 服务注销成功")
+            else:
+                logger.warning("✗ 服务注销失败")
+        except Exception as e:
+            logger.error(f"服务注销失败: {e}")
+        finally:
+            try:
+                nacos_client.shutdown()
+            except Exception as e:
+                logger.warning(f"Nacos 客户端关闭失败: {e}")
+    
+    logger.info("ZebraRBAC 服务已关闭")
+    logger.info("=" * 60)
 
 
 app = FastAPI(
