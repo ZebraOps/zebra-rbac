@@ -118,7 +118,7 @@ The script will automatically:
 
 - Prefer the project virtual environment at `venv/bin/python`
 - Inject Nacos connection variables
-- Start Uvicorn on `127.0.0.1:8000`
+- Start Uvicorn on `127.0.0.1:4122`
 
 If you want to start it manually:
 
@@ -128,7 +128,7 @@ export NACOS_NAMESPACE=
 export NACOS_USERNAME=nacos
 export NACOS_PASSWORD=nacos
 
-venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
 ```
 
 > If `zebra-rbac.yaml` has not been imported into Nacos yet, the service still starts and falls back to `.env` values and built-in defaults.
@@ -162,8 +162,8 @@ Import `zebra-rbac.yaml` into Nacos before starting the service. See the Nacos d
 
 After starting the service, access the following URLs to view API documentation:
 
-- **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+- **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
+- **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
 
 ---
 
@@ -346,7 +346,7 @@ Frontend dynamic route endpoint, returns visible menu tree for current user:
 ### 1. 🔑 Login and Get Token
 
 ```bash
-curl -X POST http://localhost:8000/api/login/access-token \
+curl -X POST http://localhost:4122/api/login/access-token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=admin&password=admin123"
 ```
@@ -354,14 +354,14 @@ curl -X POST http://localhost:8000/api/login/access-token \
 ### 2. 🔐 Get Current User Permissions (Gateway Auth Endpoint)
 
 ```bash
-curl http://localhost:8000/api/authorization \
+curl http://localhost:4122/api/authorization \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 
 ### 3. 🗂️ Get User Dynamic Menu
 
 ```bash
-curl http://localhost:8000/api/route/getUserRoutes \
+curl http://localhost:4122/api/route/getUserRoutes \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 

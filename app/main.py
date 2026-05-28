@@ -76,7 +76,7 @@ async def lifespan(app: FastAPI):
             if nacos_client:
                 # 获取服务 IP 和端口
                 service_ip = os.getenv("SERVICE_IP") or get_local_ip()
-                service_port = int(os.getenv("SERVICE_PORT", "8000"))
+                service_port = int(os.getenv("SERVICE_PORT", "4122"))
                 
                 # 注册服务到 Nacos
                 success = nacos_client.register_service(
@@ -115,7 +115,7 @@ async def lifespan(app: FastAPI):
     if nacos_client:
         try:
             service_ip = os.getenv("SERVICE_IP") or get_local_ip()
-            service_port = int(os.getenv("SERVICE_PORT", "8000"))
+            service_port = int(os.getenv("SERVICE_PORT", "4122"))
             
             success = nacos_client.deregister_service(
                 service_name="zebra-rbac",

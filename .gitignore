@@ -2,7 +2,6 @@
 /venv/
 __pycache__/
 /.idea/
-/logs/*.log
 app.log
 
 # 其他常见 Python 项目忽略项（可选）
@@ -12,3 +11,8 @@ app.log
 *.db
 *.sqlite3
 .DS_Store
+
+# Logs
+logs/
+*.log
+app.log

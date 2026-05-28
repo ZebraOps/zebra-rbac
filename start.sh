@@ -17,7 +17,7 @@ export NACOS_PASSWORD="nacos"
 
 # 服务配置（可选，用于服务注册）
 export SERVICE_IP="127.0.0.1"
-export SERVICE_PORT="8000"
+export SERVICE_PORT="4122"
 
 echo "=========================================="
 echo "启动 ZebraRBAC 服务"
@@ -30,4 +30,4 @@ echo "=========================================="
 echo ""
 
 # 启动服务
-"$PYTHON_BIN" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+"$PYTHON_BIN" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 4122

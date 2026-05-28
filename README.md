@@ -118,7 +118,7 @@ python create_initial_data.py
 
 - 优先使用项目内 `venv/bin/python`
 - 注入 Nacos 连接参数
-- 以 `127.0.0.1:8000` 启动 Uvicorn
+- 以 `127.0.0.1:4122` 启动 Uvicorn
 
 如果需要手动启动，可执行：
 
@@ -128,7 +128,7 @@ export NACOS_NAMESPACE=
 export NACOS_USERNAME=nacos
 export NACOS_PASSWORD=nacos
 
-venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
 ```
 
 > 如果 Nacos 中尚未导入 `zebra-rbac.yaml`，服务仍可启动，但会回退到 `.env` 和默认配置。
@@ -162,8 +162,8 @@ ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
 
 启动服务后，访问以下 URL 查看 API 文档：
 
-- **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+- **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
+- **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
 
 ---
 
@@ -334,7 +334,7 @@ ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
 ### 1. 🔑 登录获取 Token
 
 ```bash
-curl -X POST http://localhost:8000/api/login/access-token \
+curl -X POST http://localhost:4122/api/login/access-token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "username=admin&password=admin123"
 ```
@@ -342,14 +342,14 @@ curl -X POST http://localhost:8000/api/login/access-token \
 ### 2. 🔐 获取当前用户权限（网关鉴权接口）
 
 ```bash
-curl http://localhost:8000/api/authorization \
+curl http://localhost:4122/api/authorization \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 
 ### 3. 🗂️ 获取用户动态菜单
 
 ```bash
-curl http://localhost:8000/api/route/getUserRoutes \
+curl http://localhost:4122/api/route/getUserRoutes \
   -H "Authorization: Bearer <your_jwt_token>"
 ```
 
