@@ -84,7 +84,7 @@ def create_user(
     return Response(data=user, message="用户创建成功")
 
 
-@router.get("/{user_id}", response_model=schemas.User)
+@router.get("/{user_id}", response_model=Response[schemas.User])
 def read_user(
         *,
         db: Session = Depends(get_db),
