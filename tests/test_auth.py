@@ -178,13 +178,9 @@ def test_token_payload_sub_is_int_coerced(client, member, auth_headers):
     assert resp.json()["data"]["user_id"] == member.user_id
 
 
-# ─── 已知缺陷：安全模块 / 刷新令牌 ────────────────────────────────────────
+# ─── 安全模块 / 刷新令牌（R1 已修：verify_token 用模块常量 ALGORITHM）─────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-1: security.verify_token 引用不存在的 settings.JWT_ALGORITHM，抛 AttributeError",
-)
 def test_security_verify_token_roundtrip():
     from app.core import security
 
@@ -195,10 +191,6 @@ def test_security_verify_token_roundtrip():
     assert payload["sub"] == "42"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-1: /api/login/refresh-token 调用 security.verify_token，正确令牌也返回 500",
-)
 def test_refresh_token_with_valid_token_returns_new_pair(client, member):
     login = client.post(LOGIN, json={"username": "bob", "password": "secret123"}).json()
 
@@ -208,10 +200,6 @@ def test_refresh_token_with_valid_token_returns_new_pair(client, member):
     assert resp.json()["data"]["token"].count(".") == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-1: 非法刷新令牌本应 401，实际因 AttributeError 返回 500",
-)
 def test_refresh_token_with_invalid_token_is_401(client):
     resp = client.post(REFRESH, json={"refreshToken": "garbage"})
 

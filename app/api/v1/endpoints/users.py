@@ -278,7 +278,7 @@ def update_user_roles(
 # app/api/v1/endpoints/users.py
 # 在适当位置添加以下接口
 
-@router.get("/{user_id}/job", response_model=Response[schemas.Job])
+@router.get("/{user_id}/job", response_model=Response[List[schemas.Job]])
 def get_user_job(
         *,
         db: Session = Depends(get_db),
@@ -296,11 +296,13 @@ def get_user_job(
             detail="用户不存在"
         )
 
-    # 获取用户岗位
-    if not user.job:
+    # 获取用户岗位：User 上只有 user_jobs 关联对象，没有 user.job 字段，
+    # 直接访问会 AttributeError → 500。一个用户可以挂多个岗位，所以返回列表。
+    jobs = [uj.job for uj in user.user_jobs if uj.job is not None]
+    if not jobs:
         raise HTTPException(
             status_code=404,
             detail="用户未分配岗位"
         )
 
-    return Response(data=user.job, message="获取用户岗位成功")
+    return Response(data=jobs, message="获取用户岗位成功")

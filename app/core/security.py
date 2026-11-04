@@ -41,7 +41,10 @@ def verify_token(token: str) -> dict:
         payload = jwt.decode(
             token,
             settings.SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM]
+            # 曾经写成 settings.JWT_ALGORITHM，而 Settings 里根本没有这个字段，
+            # 于是 refresh-token 不论令牌是否有效都抛 AttributeError → 永远 500。
+            # 算法本来就在本模块定义为常量，直接用它，避免两处定义漂移。
+            algorithms=[ALGORITHM]
         )
         return payload
     except JWTError:

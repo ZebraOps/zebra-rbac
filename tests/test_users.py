@@ -333,10 +333,6 @@ def test_remove_user_roles(
     assert client.get(f"{USERS}/{member.user_id}/roles", headers=admin_headers).json()["data"] == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-2: GET /api/users/{id}/job 访问不存在的 user.job 属性，永远 500（应 404 用户未分配岗位）",
-)
 def test_user_job_not_assigned_is_404(client, admin, member, admin_headers):
     resp = client.get(f"{USERS}/{member.user_id}/job", headers=admin_headers)
 
@@ -344,12 +340,21 @@ def test_user_job_not_assigned_is_404(client, admin, member, admin_headers):
     assert resp.json()["message"] == "用户未分配岗位"
 
 
-def test_user_job_endpoint_currently_returns_500(client, admin, member, admin_headers):
-    """BUG-2 特征化断言：接口在用户存在时必定 500（AttributeError: 'User' object has no attribute 'job'）。"""
+def test_user_job_returns_assigned_jobs(client, admin, member, admin_headers, db):
+    """R2 修好之后：分配了岗位的用户拿到列表，而不是 500。"""
+    from app.models.job import Job
+    from app.models.user_job import UserJob
+
+    job = Job(job_name="SRE", job_code="SRE-001")
+    db.add(job)
+    db.commit()
+    db.add(UserJob(user_id=member.user_id, job_id=job.job_id))
+    db.commit()
+
     resp = client.get(f"{USERS}/{member.user_id}/job", headers=admin_headers)
 
-    assert resp.status_code == 500
-    assert resp.json() == {"code": 500, "message": "服务器内部错误", "data": None}
+    assert resp.status_code == 200
+    assert [j["job_name"] for j in resp.json()["data"]] == ["SRE"]
 
 
 def test_user_job_unknown_user_is_404(client, admin, admin_headers):
