@@ -232,7 +232,7 @@ ZebraRBAC/
 ├── requirements.txt              # Python dependencies
 ├── .env                          # Environment variables (create manually, not in git)
 ├── init_db.py                    # Database initialization script (create tables + default data)
-├── create_admin.py               # Create admin account (admin / admin123)
+├── create_admin.py               # Create admin account (password prompted at runtime)
 ├── create_initial_data.py        # Import initial permission data
 ├── LICENSE                       # MIT License
 └── README.md                     # Project documentation
@@ -348,7 +348,7 @@ Frontend dynamic route endpoint, returns visible menu tree for current user:
 ```bash
 curl -X POST http://localhost:4122/api/login/access-token \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=admin&password=admin123"
+  -d "username=admin&password=<YOUR_ADMIN_PASSWORD>"
 ```
 
 ### 2. 🔐 Get Current User Permissions (Gateway Auth Endpoint)
@@ -428,7 +428,8 @@ ZebraDeployment               ← Docker Compose Infrastructure
 - In production, update sensitive information in `.env` file (keys, database passwords, etc.) via environment variables
 - Works with frontend [ZebraAdmin](../ZebraAdmin), all requests proxied through [ZebraGateway](../ZebraGateway)
 - Before first startup, execute: `alembic upgrade head` → `python init_db.py` → `python create_admin.py`
-- Default admin account: `admin` / `admin123` (change password immediately in production)
+- Admin account: `admin`. **The initial password is not stored in the repo**; set it interactively
+  with `create_admin.py`, or reset it with `python scripts/reset_password.py admin`.
 
 ---
 

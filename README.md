@@ -250,7 +250,7 @@ ZebraRBAC/
 ├── requirements.txt              # Python 依赖清单
 ├── .env                          # 环境变量配置（需手动创建，不入 git）
 ├── init_db.py                    # 数据库初始化脚本（建表 + 默认数据）
-├── create_admin.py               # 创建管理员账号（admin / admin123）
+├── create_admin.py               # 创建管理员账号（口令运行脚本时输入）
 ├── create_initial_data.py        # 导入初始权限数据
 ├── LICENSE                       # MIT 开源协议
 └── README.md                     # 项目文档
@@ -354,7 +354,7 @@ ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
 ```bash
 curl -X POST http://localhost:4122/api/login/access-token \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "username=admin&password=admin123"
+  -d "username=admin&password=<你的管理员口令>"
 ```
 
 ### 2. 🔐 获取当前用户权限（网关鉴权接口）
@@ -434,7 +434,8 @@ ZebraDeployment               ← Docker Compose 基础设施
 - 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等），通过环境变量注入
 - 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理
 - 首次启动前需执行：`alembic upgrade head` → `python init_db.py` → `python create_admin.py`
-- 默认管理员账号：`admin` / `admin123`（生产环境请立即修改密码）
+- 管理员账号：`admin`。**初始口令不写进仓库**，首次部署时用 `create_admin.py` 交互设置；
+  忘记口令用 `python scripts/reset_password.py admin` 重置（口令只在终端输入，不回显）
 
 ---
 
