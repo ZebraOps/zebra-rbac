@@ -2,7 +2,7 @@ from typing import List, Optional, Dict, Any, Union
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
-from sqlalchemy import Integer
+from sqlalchemy import Integer, func
 
 from app.core.security import get_password_hash, verify_password
 from app.models.role import Role
@@ -10,6 +10,23 @@ from app.models.user import User
 from app.models.user_role import UserRole
 from app.models.user_job import UserJob
 from app.schemas.user import UserCreate, UserUpdate
+
+
+def _max_numeric_employee_number(db: Session) -> int:
+    """返回现有工号中数字部分的最大值；没有可用数字时返回 0。
+
+    历史数据里可能存在 ``EMP001`` 这类非纯数字工号。直接对整列
+    ``cast(Integer)`` 会让 PostgreSQL 抛 InvalidTextRepresentation；
+    这里先用 regexp_replace 抽出数字部分，把没有数字的值转成 NULL，
+    再 cast 后取 max（max 会忽略 NULL）。
+    """
+    digits = func.nullif(func.regexp_replace(User.employee_id, r"\D", "", "g"), "")
+    max_value = (
+        db.query(func.max(digits.cast(Integer)))
+        .filter(User.employee_id.isnot(None))
+        .scalar()
+    )
+    return int(max_value) if max_value is not None else 0
 
 
 class CRUDUser:
@@ -90,16 +107,8 @@ class CRUDUser:
                db: Session,
                *,
                obj_in: UserCreate) -> User:
-        # 查询当前最大工号
-        max_user = db.query(User).filter(User.employee_id.isnot(None)).order_by(
-            User.employee_id.cast(Integer).desc()).first()
-        if max_user and max_user.employee_id:
-            try:
-                next_num = int(max_user.employee_id) + 1
-            except ValueError:
-                next_num = 1
-        else:
-            next_num = 1
+        # 查询当前最大工号（对历史非数字工号容错，见 _max_numeric_employee_number）
+        next_num = _max_numeric_employee_number(db) + 1
 
         # 格式化工号：小于1000时补前导0，大于等于1000时不补前导0
         if next_num < 1000:

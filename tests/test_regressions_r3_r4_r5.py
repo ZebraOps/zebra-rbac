@@ -33,3 +33,40 @@ def test_update_role_to_name_used_by_other_group_is_400(
     # 角色保持原名
     detail = client.get(f"{ROLES}/{role.role_id}", headers=admin_headers).json()["data"]
     assert detail["role_name"] == "待改名"
+
+
+# ─── R4 ──────────────────────────────────────────────────────────────────
+
+
+def _user_payload(username: str):
+    return {
+        "username": username,
+        "nickname": "工号回归",
+        "email": f"{username}@example.com",
+        "password": "regress-pass-1",
+        "department": "测试部",
+    }
+
+
+def test_create_user_extracts_digits_from_mixed_employee_id(
+    client, auth_headers, make_user
+):
+    """工号 EMP100 里的数字参与取号：下一个是 101。"""
+    boss = make_user("boss", superuser="0", employee_id="EMP100")
+
+    resp = client.post(USERS, json=_user_payload("carol"), headers=auth_headers(boss))
+
+    assert resp.status_code == 200
+    assert resp.json()["data"]["employee_id"] == "101"
+
+
+def test_create_user_when_only_non_digit_employee_ids_exist(
+    client, auth_headers, make_user
+):
+    """完全没有数字的工号被忽略，从 001 重新起号而不是报错。"""
+    boss = make_user("boss", superuser="0", employee_id="TEMP")
+
+    resp = client.post(USERS, json=_user_payload("dave"), headers=auth_headers(boss))
+
+    assert resp.status_code == 200
+    assert resp.json()["data"]["employee_id"] == "001"

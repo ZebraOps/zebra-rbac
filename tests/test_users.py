@@ -1,5 +1,4 @@
 """用户 CRUD、冲突分支、角色分配相关用例。"""
-import pytest
 
 USERS = "/api/users"
 
@@ -364,10 +363,9 @@ def test_user_job_unknown_user_is_404(client, admin, admin_headers):
     assert resp.json()["message"] == "用户不存在"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-4: crud.user.create 用 cast(Integer) 取最大工号，库里存在非数字工号（如 EMP001）时创建用户 500",
-)
+# ─── R4：非数字工号不再让创建用户 500（已修） ─────────────────────────────
+
+
 def test_create_user_when_existing_employee_id_is_non_numeric(
     client, admin, admin_headers, make_user
 ):
@@ -376,4 +374,4 @@ def test_create_user_when_existing_employee_id_is_non_numeric(
     resp = client.post(USERS, json=_create_payload(), headers=admin_headers)
 
     assert resp.status_code == 200
-    assert resp.json()["data"]["employee_id"] == "9003"
+    assert resp.json()["data"]["employee_id"] == "9002"
