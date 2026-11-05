@@ -183,6 +183,15 @@ ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
 - **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
 - **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
 
+### 近期行为变更（2026-11）
+
+| 接口 | 变更 | 影响 |
+|---|---|---|
+| `POST /api/login/refresh-token` | 修复：`verify_token` 曾引用不存在的 `settings.JWT_ALGORITHM`，任何令牌都抛 `AttributeError` → 恒 500 | 令牌过期后终于可以续期；非法令牌现在返回 401 而不是 500 |
+| `GET /api/users/{user_id}/job` | 修复：曾访问不存在的 `user.job` → 恒 500。现在读 `user.user_jobs` 返回列表 | **响应体由单个对象变为数组**；未分配岗位仍返回 404「用户未分配岗位」 |
+
+若前端曾按对象解析 `/users/{id}/job`，需改成数组（ZebraAdmin 目前未调用该接口）。
+
 ---
 
 ## 🌳 目录结构
