@@ -1,5 +1,4 @@
 """角色 CRUD、角色-权限(功能点)/用户 关联相关用例。"""
-import pytest
 
 ROLES = "/api/roles"
 
@@ -291,21 +290,21 @@ def test_remove_role_users(client, admin, member, admin_headers, make_group, mak
     assert resp.json()["data"] == []
 
 
-# ─── 已知缺陷：分组内唯一 vs 全局唯一约束不一致 ───────────────────────────
+# ─── R3：分组内唯一 vs 全局唯一约束不一致（已修：建角色前做全局同名检查） ──
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-3: 接口只校验分组内角色名唯一，但 roles.role_name 有全局唯一约束，跨分组同名会 IntegrityError 500",
-)
-def test_create_same_role_name_in_different_group_allowed(
+def test_create_same_role_name_in_different_group_is_400(
     client, admin, admin_headers, make_group, make_role
 ):
+    """跨分组同名不再是 500：提前做全局重名检查，返回 400 + 明确提示。"""
     group_1 = make_group("同名分组一")
     group_2 = make_group("同名分组二")
     make_role(group_1.group_id, name="同名角色")
 
     resp = client.post(ROLES, json=_payload(group_2.group_id, "同名角色"), headers=admin_headers)
 
-    assert resp.status_code == 200
-    assert resp.json()["data"]["group_id"] == group_2.group_id
+    assert resp.status_code == 400
+    assert resp.json() == {"code": 400, "message": "角色名已存在", "data": None}
+    # 没有产生第二个同名角色
+    listed = client.get(ROLES, params={"name": "同名角色"}, headers=admin_headers).json()
+    assert listed["data"]["total"] == 1

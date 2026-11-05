@@ -21,6 +21,16 @@ class CRUDRole:
             role_id: int) -> Optional[Role]:
         return db.query(Role).filter(Role.role_id == role_id).first()
 
+    def get_by_name(self,
+                    db: Session,
+                    name: str,
+                    exclude_id: Optional[int] = None) -> Optional[Role]:
+        """按角色名查询（roles.role_name 全局唯一，不区分分组）。"""
+        query = db.query(Role).filter(Role.role_name == name)
+        if exclude_id:
+            query = query.filter(Role.role_id != exclude_id)
+        return query.first()
+
     def get_by_name_and_group(self,
                               db: Session,
                               name: str,

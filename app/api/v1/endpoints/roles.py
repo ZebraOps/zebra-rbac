@@ -57,6 +57,14 @@ def create_role(
             detail="角色名称在该分组内已存在"
         )
 
+    # roles.role_name 有全局唯一索引，跨分组同名也必须提前拦下，
+    # 否则会在 flush 时抛 IntegrityError 变成 500。
+    if crud.role.get_by_name(db, name=role_in.role_name):
+        raise HTTPException(
+            status_code=400,
+            detail="角色名已存在"
+        )
+
     role = crud.role.create(db, obj_in=role_in)
     return Response(data=role, message="创建角色成功")
 
@@ -114,6 +122,12 @@ def update_role(
             raise HTTPException(
                 status_code=400,
                 detail="角色名称在该分组内已存在"
+            )
+        # 同上：全局唯一索引不允许改名撞上其它分组的角色名
+        if crud.role.get_by_name(db, name=role_in.role_name, exclude_id=role_id):
+            raise HTTPException(
+                status_code=400,
+                detail="角色名已存在"
             )
 
     role = crud.role.update(db, db_obj=role, obj_in=role_in)
