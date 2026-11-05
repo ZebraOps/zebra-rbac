@@ -97,12 +97,15 @@ def test_login_swagger_disabled_user_rejected(client, make_user):
 
 
 def test_login_missing_field_is_422(client):
-    """请求体校验失败走 FastAPI 默认 handler（返回 detail 列表，非 {code,message,data}）。"""
+    """请求体校验失败也走 {code,message,data} 信封，字段明细在 data。"""
     resp = client.post(LOGIN, json={"username": "bob"})
 
     assert resp.status_code == 422
-    assert resp.json()["detail"][0]["loc"] == ["body", "UserLogin", "password"]
-    assert resp.json()["detail"][0]["type"] == "missing"
+    body = resp.json()
+    assert body["code"] == 422
+    assert isinstance(body["message"], str) and body["message"]
+    assert body["data"][0]["loc"] == ["body", "UserLogin", "password"]
+    assert body["data"][0]["type"] == "missing"
 
 
 def test_protected_endpoint_without_token_is_401(client):
@@ -110,8 +113,8 @@ def test_protected_endpoint_without_token_is_401(client):
 
     assert resp.status_code == 401
     assert resp.json() == {"code": 401, "message": "Not authenticated", "data": None}
-    # 注：自定义 HTTPException handler 丢弃了 exc.headers，响应里没有 WWW-Authenticate
-    assert "www-authenticate" not in resp.headers
+    # R5：401 必须带原异常的 WWW-Authenticate 头
+    assert resp.headers["www-authenticate"] == "Bearer"
 
 
 def test_protected_endpoint_with_garbage_token_is_403(client):

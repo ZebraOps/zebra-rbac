@@ -121,7 +121,8 @@ def test_create_user_invalid_email_is_422(client, admin, admin_headers):
     )
 
     assert resp.status_code == 422
-    assert resp.json()["detail"][0]["loc"] == ["body", "email"]
+    assert resp.json()["code"] == 422
+    assert resp.json()["data"][0]["loc"] == ["body", "email"]
 
 
 def test_create_user_with_role_ids_links_roles(

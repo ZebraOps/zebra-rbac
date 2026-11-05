@@ -70,3 +70,27 @@ def test_create_user_when_only_non_digit_employee_ids_exist(
 
     assert resp.status_code == 200
     assert resp.json()["data"]["employee_id"] == "001"
+
+
+# ─── R5 ──────────────────────────────────────────────────────────────────
+
+
+def test_401_keeps_www_authenticate_header(client):
+    """401 不再丢原异常 headers：WWW-Authenticate: Bearer 必须在。"""
+    resp = client.get(ROLES)
+
+    assert resp.status_code == 401
+    assert resp.headers.get("www-authenticate") == "Bearer"
+    assert resp.json() == {"code": 401, "message": "Not authenticated", "data": None}
+
+
+def test_422_query_param_uses_envelope(client, admin, admin_headers):
+    """参数校验失败返回 {code,message,data}，明细在 data，不再出现 detail 键。"""
+    resp = client.get(ROLES, params={"current": "not-an-int"}, headers=admin_headers)
+
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == 422
+    assert isinstance(body["message"], str) and body["message"]
+    assert body["data"][0]["loc"] == ["query", "current"]
+    assert "detail" not in body

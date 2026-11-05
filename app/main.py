@@ -3,6 +3,8 @@ import os
 import socket
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -169,6 +171,9 @@ async def http_exception_handler(_request: Request, exc: HTTPException):
     """
     将 FastAPI HTTPException 统一转为 ResponseModel 格式，
     使前端只需解析 {code, message, data} 一种结构。
+
+    注意保留 exc.headers：OAuth2PasswordBearer 抛 401 时会带
+    ``WWW-Authenticate: Bearer``，丢掉它不符合 HTTP 认证规范。
     """
     return JSONResponse(
         status_code=exc.status_code,
@@ -176,6 +181,24 @@ async def http_exception_handler(_request: Request, exc: HTTPException):
             "code": exc.status_code,
             "message": exc.detail if isinstance(exc.detail, str) else str(exc.detail),
             "data": None,
+        },
+        headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request: Request, exc: RequestValidationError):
+    """请求体/参数校验失败：同样返回 {code, message, data} 信封。
+
+    message 保持字符串（前端按字符串展示），字段级明细放在 data 里，
+    结构沿用 FastAPI 默认的 loc/msg/type，便于前端定位表单字段。
+    """
+    return JSONResponse(
+        status_code=422,
+        content={
+            "code": 422,
+            "message": "请求参数校验失败",
+            "data": jsonable_encoder(exc.errors()),
         },
     )
 

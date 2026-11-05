@@ -55,7 +55,8 @@ def test_create_role_missing_group_id_is_422(client, admin, admin_headers):
     resp = client.post(ROLES, json={"role_name": "缺分组"}, headers=admin_headers)
 
     assert resp.status_code == 422
-    assert resp.json()["detail"][0]["loc"] == ["body", "group_id"]
+    assert resp.json()["code"] == 422
+    assert resp.json()["data"][0]["loc"] == ["body", "group_id"]
 
 
 def test_list_roles_filter_by_name(client, admin, admin_headers, make_group, make_role):
