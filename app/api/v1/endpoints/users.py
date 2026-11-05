@@ -84,6 +84,32 @@ def create_user(
     return Response(data=user, message="用户创建成功")
 
 
+@router.put("/me/avatar")
+def update_my_avatar(
+        *,
+        db: Session = Depends(get_db),
+        payload: dict,
+        current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    """
+    改自己的头像（只改 avatar 这一个字段）。
+
+    为什么单独开一个接口：普通用户没有 rbac:users:update 权限，走 PUT /users/{id}
+    会被 403 挡掉；而头像属于个人偏好，不该要求管理员权限。这里只允许改自己那一行，
+    且只写 avatar，避免顺手改了 superuser/status。
+    """
+    seed = payload.get("avatar")
+    if seed is not None:
+        seed = str(seed).strip()[:128] or None
+        if seed and any(ord(ch) < 32 for ch in seed):
+            raise HTTPException(status_code=400, detail="头像内容不合法")
+    current_user.avatar = seed
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return Response(data={"avatar": current_user.avatar}, message="头像已更新")
+
+
 @router.get("/{user_id}", response_model=Response[schemas.User])
 def read_user(
         *,
