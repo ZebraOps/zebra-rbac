@@ -1,6 +1,7 @@
 from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
@@ -9,6 +10,28 @@ from app.api.dependencies import get_current_active_user, get_current_active_sup
 from app.db.session import get_db
 
 router = APIRouter()
+
+# roles.role_name 的全局唯一索引名（见 migrations/versions/a0d862cc3361_init.py）
+_ROLE_NAME_UNIQUE_INDEX = "ix_roles_role_name"
+
+
+def _is_role_name_unique_violation(exc: IntegrityError) -> bool:
+    """判断 IntegrityError 是否来自 roles.role_name 的唯一索引。
+
+    只有报错信息明确指向该索引（或明确指向 role_name 列的 UNIQUE 冲突）时
+    才返回 True：并发竞态要转成 400，而外键、其它唯一约束等完整性错误必须
+    继续上抛，不能被宽泛地吞成 400。
+    """
+    texts = [str(exc)]
+    orig = getattr(exc, "orig", None)
+    if orig is not None:
+        texts.append(str(orig))
+    lowered = " ".join(texts).lower()
+    if _ROLE_NAME_UNIQUE_INDEX.lower() in lowered:
+        return True
+    # 兼容报错里不带索引名的驱动（如 SQLite 的
+    # "UNIQUE constraint failed: roles.role_name"）
+    return "unique" in lowered and "role_name" in lowered
 
 
 @router.get("", response_model=PageResponseModel[schemas.Role])
@@ -65,7 +88,15 @@ def create_role(
             detail="角色名已存在"
         )
 
-    role = crud.role.create(db, obj_in=role_in)
+    # 并发窗口：两个请求可能同时通过上面的预检查，其中一个写库时会撞上
+    # roles.role_name 唯一索引。只在确认是该索引冲突时转成 400。
+    try:
+        role = crud.role.create(db, obj_in=role_in)
+    except IntegrityError as exc:
+        db.rollback()
+        if not _is_role_name_unique_violation(exc):
+            raise
+        raise HTTPException(status_code=400, detail="角色名已存在") from exc
     return Response(data=role, message="创建角色成功")
 
 
@@ -130,7 +161,14 @@ def update_role(
                 detail="角色名已存在"
             )
 
-    role = crud.role.update(db, db_obj=role, obj_in=role_in)
+    # 同上：并发改名同样可能绕过预检查撞唯一索引，转 400 而不是 500
+    try:
+        role = crud.role.update(db, db_obj=role, obj_in=role_in)
+    except IntegrityError as exc:
+        db.rollback()
+        if not _is_role_name_unique_violation(exc):
+            raise
+        raise HTTPException(status_code=400, detail="角色名已存在") from exc
     return Response(data=role, message="角色更新成功")
 
 

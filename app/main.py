@@ -2,11 +2,14 @@ import logging
 import os
 import socket
 from contextlib import asynccontextmanager
+from http import HTTPStatus
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_router
 from app.core.config import settings
@@ -166,6 +169,14 @@ app.include_router(api_router, prefix="/api")
 
 # ─── 全局异常处理：统一返回 {code, message, data} 格式 ───
 
+# 路由层错误（路由不存在 / 方法不允许）默认文案 → 中文可读文案。
+# 只有 detail 仍是 Starlette 默认短语时才替换，业务自己写的 detail 原样保留。
+_ROUTING_ERROR_MESSAGES = {
+    404: "接口不存在",
+    405: "方法不允许",
+}
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_request: Request, exc: HTTPException):
     """
@@ -182,6 +193,41 @@ async def http_exception_handler(_request: Request, exc: HTTPException):
             "message": exc.detail if isinstance(exc.detail, str) else str(exc.detail),
             "data": None,
         },
+        headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def starlette_http_exception_handler(_request: Request, exc: StarletteHTTPException):
+    """兜住 Starlette 默认 handler 的 404/405，同样套 {code, message, data} 信封。
+
+    为什么不会影响业务语义：业务接口主动抛的是 fastapi.HTTPException，
+    它是 StarletteHTTPException 的子类，会命中上面那个更具体的 handler
+    （Starlette 按异常的 MRO 顺序查找 handler），所以「角色不存在」这类
+    404 的 message 仍是业务原文，只有路由不存在/方法不允许才落到这里。
+    """
+    status_code = exc.status_code
+    detail = exc.detail
+
+    # detail 仍是 HTTP 状态码的英文默认短语（如 "Not Found"）时，换成中文文案；
+    # Starlette 自己抛的 404/405 detail 就是这个短语，业务自填的 detail 不会匹配。
+    try:
+        default_phrase = HTTPStatus(status_code).phrase
+    except ValueError:  # 非标准状态码没有默认短语
+        default_phrase = None
+    is_default_detail = not detail or (default_phrase is not None and detail == default_phrase)
+
+    if is_default_detail and status_code in _ROUTING_ERROR_MESSAGES:
+        message = _ROUTING_ERROR_MESSAGES[status_code]
+    elif isinstance(detail, str) and detail:
+        message = detail
+    else:
+        message = _ROUTING_ERROR_MESSAGES.get(status_code, "请求失败")
+
+    return JSONResponse(
+        status_code=status_code,
+        content={"code": status_code, "message": message, "data": None},
+        # 405 带 Allow、401 带 WWW-Authenticate，不能丢
         headers=getattr(exc, "headers", None),
     )
 
