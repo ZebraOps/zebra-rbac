@@ -7,6 +7,7 @@ from app import crud, models, schemas
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
+from app.core.pagination import page_to_skip
 
 router = APIRouter()
 
@@ -23,7 +24,7 @@ def read_positions(
     """
     获取职务列表
     """
-    positions, total = crud.position.get_multi(db, skip=current, limit=size, position_name=name, position_code=code)
+    positions, total = crud.position.get_multi(db, skip=page_to_skip(current, size), limit=size, position_name=name, position_code=code)
     page_data = PageData(
         total=total,
         records=positions

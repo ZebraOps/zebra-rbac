@@ -7,6 +7,7 @@ from app import crud, models, schemas
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
+from app.core.pagination import page_to_skip
 
 router = APIRouter()
 
@@ -35,7 +36,7 @@ def read_users(
         users, total = crud.user.search(db,
                                         key=key,
                                         value=value,
-                                        skip=current,
+                                        skip=page_to_skip(current, size),
                                         limit=size,
                                         status=status,
                                         username=username,
@@ -49,7 +50,7 @@ def read_users(
         if is_all:
             users, total = crud.user.get_multi(db, skip=0, limit=None, status=status)
         else:
-            users, total = crud.user.get_multi(db, skip=current, limit=size, status=status)
+            users, total = crud.user.get_multi(db, skip=page_to_skip(current, size), limit=size, status=status)
 
     page_data = PageData(
         total=total,

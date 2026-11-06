@@ -7,6 +7,7 @@ from app import crud, models, schemas
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.db.session import get_db
+from app.core.pagination import page_to_skip
 
 router = APIRouter()
 
@@ -23,7 +24,7 @@ def read_groups(
     """
     获取岗位列表
     """
-    group, total = crud.group.get_multi(db, skip=current, limit=size, name=name, status=status)
+    group, total = crud.group.get_multi(db, skip=page_to_skip(current, size), limit=size, name=name, status=status)
     page_data = PageData(
         total=total,
         records=group

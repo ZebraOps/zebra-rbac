@@ -48,11 +48,19 @@ def test_list_users_key_value_search(client, admin, member, admin_headers):
 
 
 def test_list_users_pagination(client, admin, member, admin_headers):
-    resp = client.get(USERS, params={"current": 1, "size": 1}, headers=admin_headers)
+    # current 是 1 起的页码（前端 ProTable 语义），不是行偏移量。
+    # 旧实现直接 skip=current，第 1 页会跳掉第 1 条 —— 这条用例当时把 bug 当成了预期。
+    page1 = client.get(USERS, params={"current": 1, "size": 1}, headers=admin_headers)
+    assert page1.status_code == 200
+    assert page1.json()["data"]["total"] == 2
+    assert [u["username"] for u in page1.json()["data"]["records"]] == ["admin"]
 
-    assert resp.status_code == 200
-    assert resp.json()["data"]["total"] == 2
-    assert [u["username"] for u in resp.json()["data"]["records"]] == ["bob"]
+    page2 = client.get(USERS, params={"current": 2, "size": 1}, headers=admin_headers)
+    assert [u["username"] for u in page2.json()["data"]["records"]] == ["bob"]
+
+    # 不传 current（默认 0）按第一页处理，不能跳数据
+    default = client.get(USERS, params={"size": 100}, headers=admin_headers)
+    assert len(default.json()["data"]["records"]) == 2
 
 
 def test_list_users_requires_auth(client):
