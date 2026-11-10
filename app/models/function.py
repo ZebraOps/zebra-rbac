@@ -12,7 +12,7 @@ class Function(Base):
     )
 
     func_id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    func_name = Column(String(50), unique=True, index=True, comment="功能名称")
+    func_name = Column(String(200), unique=True, index=True, comment="功能名称")
     uri = Column(String(256), index=True, comment="功能接口")
     status = Column(String(5), default="0", comment="状态：0-正常，1-禁用")
     ctime = Column(DateTime, default=datetime.now, comment="创建时间")
