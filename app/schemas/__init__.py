@@ -1,4 +1,4 @@
-from .user import User, UserCreate, UserUpdate, UserInDB, UserUpdatePassword, UserLogin
+from .user import User, UserCreate, UserUpdate, UserInDB, UserUpdatePassword, PasswordChange, UserLogin
 from .role import Role, RoleCreate, RoleUpdate, RoleInDB
 from .menu import Menu, MenuCreate, MenuUpdate, MenuInDB, MenuTree, MenuSyncItem, MenuSyncResult
 from .group import Group, GroupCreate, GroupUpdate, GroupInDB

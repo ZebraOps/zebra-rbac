@@ -32,6 +32,12 @@ class UserUpdatePassword(BaseModel):
     password: str
 
 
+class PasswordChange(BaseModel):
+    """个人中心改密码：要原密码，防止 token 被借走后直接改"""
+    old_password: str
+    new_password: str
+
+
 class UserLogin(BaseModel):
     username: str
     password: str

@@ -8,6 +8,7 @@ from app.schemas.response import ResponseModel as Response, PageResponseModel, P
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
 from app.core.pagination import page_to_skip
+from app.core.security import verify_password
 
 router = APIRouter()
 
@@ -333,3 +334,24 @@ def get_user_job(
         )
 
     return Response(data=jobs, message="获取用户岗位成功")
+
+@router.post("/me/password", response_model=Response[dict])
+def change_my_password(
+    payload: schemas.PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    """
+    个人中心：修改自己的登录密码。
+
+    必须验原密码——登录 token 被借走时，光有 token 不应该能改掉账号密码。
+    """
+    if not verify_password(payload.old_password, current_user.password):
+        raise HTTPException(status_code=400, detail="原密码不正确")
+    new_pwd = (payload.new_password or "").strip()
+    if len(new_pwd) < 6:
+        raise HTTPException(status_code=400, detail="新密码至少 6 位")
+    if new_pwd == payload.old_password:
+        raise HTTPException(status_code=400, detail="新密码不能和原密码相同")
+    crud.user.update_password(db, user_id=current_user.user_id, password=new_pwd)
+    return Response(data={"user_id": current_user.user_id}, message="密码已修改，下次登录用新密码")

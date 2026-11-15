@@ -58,6 +58,7 @@ def get_user_authorization(
     is_admin = crud.user.is_superuser(current_user)
 
     if is_admin:
+        component_labels: Dict[str, str] = {}
         # ── 超级管理员：拥有全部菜单、功能点、组件 ──
         all_menus = crud.menu.get_menu_tree(db)
         user_menus = _extract_menu_paths(all_menus)
@@ -70,6 +71,9 @@ def get_user_authorization(
         all_components = crud.component.get_multi(db, skip=0, limit=10000)
         comp_list = all_components[0] if isinstance(all_components, tuple) else all_components
         user_components = {c.component_name: True for c in comp_list if c.component_name}
+        # 组件的中文名给个人中心用：界面上只认 component_name 的话，用户看到的是
+        # org_user_add 这种代码名，看不懂自己有哪些按钮权限。
+        component_labels = {c.component_name: (c.comp_desc or c.component_name) for c in comp_list if c.component_name}
     else:
         # ── 普通用户：按角色查询 ──
         # 获取用户菜单权限
@@ -86,9 +90,12 @@ def get_user_authorization(
 
         # 获取用户组件权限
         user_components = {}
+        component_labels: Dict[str, str] = {}
         if role_ids:
             components = crud.component.get_components_by_roles(db, role_ids=role_ids)
             user_components = {name: True for name in _unique_keep_order([comp.component_name for comp in components if comp.component_name])}
+            component_labels = {comp.component_name: (comp.comp_desc or comp.component_name)
+                                for comp in components if comp.component_name}
 
     # 构建返回数据
     auth_data = {
@@ -108,7 +115,8 @@ def get_user_authorization(
         "permissions": {
             "all": is_admin,
             "functions": user_functions,
-            "components": user_components
+            "components": user_components,
+            "component_labels": component_labels
         }
     }
 
