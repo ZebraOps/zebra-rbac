@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.models.role_repo import RoleRepo
+from app.models.role_collection import RoleCollection
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
@@ -624,3 +625,43 @@ def set_role_repos(
         db.add(RoleRepo(role_id=role_id, repo_id=rid))
     db.commit()
     return Response(data={"repo_ids": repo_ids}, message=f"已分配 {len(repo_ids)} 个项目")
+
+# ── 集合分配：角色 × 知识库集合（与项目分配同构）──
+# 集合本体在 zebra_rag 库，这里只存 collection_id。
+
+
+@router.get("/{role_id}/collections", response_model=Response[dict])
+def get_role_collections(
+        *,
+        db: Session = Depends(get_db),
+        role_id: int,
+        current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    role = crud.role.get(db, role_id=role_id)
+    if not role:
+        raise HTTPException(status_code=404, detail="角色不存在")
+    rows = db.query(RoleCollection).filter(RoleCollection.role_id == role_id).all()
+    return Response(data={"collection_ids": [r.collection_id for r in rows]}, message="获取角色集合成功")
+
+
+@router.put("/{role_id}/collections", response_model=Response[dict])
+def set_role_collections(
+        *,
+        db: Session = Depends(get_db),
+        role_id: int,
+        payload: dict,
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """整体覆盖：传什么就是什么（空数组 = 收回全部集合）。"""
+    role = crud.role.get(db, role_id=role_id)
+    if not role:
+        raise HTTPException(status_code=404, detail="角色不存在")
+
+    raw = payload.get("collection_ids") or []
+    ids = sorted({int(x) for x in raw if str(x).strip().isdigit()})
+
+    db.query(RoleCollection).filter(RoleCollection.role_id == role_id).delete()
+    for cid in ids:
+        db.add(RoleCollection(role_id=role_id, collection_id=cid))
+    db.commit()
+    return Response(data={"collection_ids": ids}, message=f"已分配 {len(ids)} 个集合")

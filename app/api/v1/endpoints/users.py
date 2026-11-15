@@ -364,7 +364,7 @@ def change_my_password(
 #   最终权限 = 角色权限 ∪ 用户级授权
 # 不提供 deny —— 允许「角色给了但用户被拒」会让每次 403 都要排查两层互相抵消。
 
-GRANT_TYPES = ("repo", "function", "menu", "component")
+GRANT_TYPES = ("repo", "function", "menu", "component", "collection")
 
 
 def _grant_map(db: Session, user_id: int) -> dict:

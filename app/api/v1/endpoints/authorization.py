@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.models.role_repo import RoleRepo
+from app.models.role_collection import RoleCollection
 from app.models.user_grant import UserGrant
 from app.models.function import Function
 from app.models.menu import Menu
@@ -63,7 +64,7 @@ def get_user_authorization(
     is_admin = crud.user.is_superuser(current_user)
 
     # 用户级单独授权（角色之外追加，只加不减）
-    grants = {t: [] for t in ("repo", "function", "menu", "component")}
+    grants = {t: [] for t in ("repo", "function", "menu", "component", "collection")}
     if not is_admin:
         for g in db.query(UserGrant).filter(UserGrant.user_id == current_user.user_id).all():
             if g.target_type in grants:
@@ -77,6 +78,15 @@ def get_user_authorization(
             rows = db.query(RoleRepo).filter(RoleRepo.role_id.in_(role_ids)).all()
             ids |= {r.repo_id for r in rows}
         allowed_repo_ids = sorted(ids)
+
+    # 集合授权（知识库）：角色 × 集合 ∪ 用户级授权；语义与项目一致
+    allowed_collection_ids: list[int] = []
+    if not is_admin:
+        cids = set(grants["collection"])
+        if role_ids:
+            rows = db.query(RoleCollection).filter(RoleCollection.role_id.in_(role_ids)).all()
+            cids |= {r.collection_id for r in rows}
+        allowed_collection_ids = sorted(cids)
 
     if is_admin:
         component_labels: Dict[str, str] = {}
@@ -162,6 +172,11 @@ def get_user_authorization(
         "projects": {
             "all": is_admin,
             "data": allowed_repo_ids
+        },
+        # 知识库集合：all=true 表示不限；否则 RAG 侧按 data 过滤
+        "collections": {
+            "all": is_admin,
+            "data": allowed_collection_ids
         },
         # 用户级单独授权的原始 id（排查「这个权限哪来的」时用）
         "grants": {k: sorted(set(v)) for k, v in grants.items()}
