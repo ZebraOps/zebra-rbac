@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
+from app.models.role_repo import RoleRepo
 from app.schemas.response import ResponseModel as Response
 from app.api.dependencies import get_current_active_user
 from app.db.session import get_db
@@ -56,6 +57,12 @@ def get_user_authorization(
 
     # 判断用户是否为管理员（检查是否拥有超级管理员角色）
     is_admin = crud.user.is_superuser(current_user)
+
+    # 项目授权：角色 × 项目，用户取并集；管理员不受限（前端据此决定是否过滤）
+    allowed_repo_ids: list[int] = []
+    if not is_admin and role_ids:
+        rows = db.query(RoleRepo).filter(RoleRepo.role_id.in_(role_ids)).all()
+        allowed_repo_ids = sorted({r.repo_id for r in rows})
 
     if is_admin:
         component_labels: Dict[str, str] = {}
@@ -117,6 +124,11 @@ def get_user_authorization(
             "functions": user_functions,
             "components": user_components,
             "component_labels": component_labels
+        },
+        # 项目级管控：all=true 表示不限；否则前端/网关按 data 里的 repo_id 过滤
+        "projects": {
+            "all": is_admin,
+            "data": allowed_repo_ids
         }
     }
 

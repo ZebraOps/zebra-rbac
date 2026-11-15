@@ -9,6 +9,7 @@ from app.models.user_job import UserJob
 from app.models.role_menu import RoleMenu
 from app.models.role_function import RoleFunction
 from app.models.role_component import RoleComponent
+from app.models.role_repo import RoleRepo
 from app.models.organization import Organization
 from app.models.position import Position
 from app.models.user_organization import UserOrganization

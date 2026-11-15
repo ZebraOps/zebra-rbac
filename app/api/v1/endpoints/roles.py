@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
+from app.models.role_repo import RoleRepo
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
@@ -582,3 +583,44 @@ def remove_role_functions(
     remaining_functions = crud.role.remove_functions(db, role_id=role_id, function_ids=function_ids)
 
     return Response(data=remaining_functions, message="功能点移除成功")
+
+# ── 项目分配：角色 × 项目（仓库）──
+# 项目本体在 zebra_cicd 库，RBAC 只存 repo_id。语义是「这个角色能看见哪些项目」，
+# 用户最终能看到的项目 = 其所有角色的并集；超级管理员不受限。
+
+
+@router.get("/{role_id}/repos", response_model=Response[dict])
+def get_role_repos(
+        *,
+        db: Session = Depends(get_db),
+        role_id: int,
+        current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    role = crud.role.get(db, role_id=role_id)
+    if not role:
+        raise HTTPException(status_code=404, detail="角色不存在")
+    rows = db.query(RoleRepo).filter(RoleRepo.role_id == role_id).all()
+    return Response(data={"repo_ids": [r.repo_id for r in rows]}, message="获取角色项目成功")
+
+
+@router.put("/{role_id}/repos", response_model=Response[dict])
+def set_role_repos(
+        *,
+        db: Session = Depends(get_db),
+        role_id: int,
+        payload: dict,
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """整体覆盖：传什么就是什么（空数组 = 收回全部项目）。"""
+    role = crud.role.get(db, role_id=role_id)
+    if not role:
+        raise HTTPException(status_code=404, detail="角色不存在")
+
+    raw = payload.get("repo_ids") or []
+    repo_ids = sorted({int(x) for x in raw if str(x).strip().isdigit()})
+
+    db.query(RoleRepo).filter(RoleRepo.role_id == role_id).delete()
+    for rid in repo_ids:
+        db.add(RoleRepo(role_id=role_id, repo_id=rid))
+    db.commit()
+    return Response(data={"repo_ids": repo_ids}, message=f"已分配 {len(repo_ids)} 个项目")
