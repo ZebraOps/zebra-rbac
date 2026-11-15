@@ -14,3 +14,4 @@ from app.models.organization import Organization
 from app.models.position import Position
 from app.models.user_organization import UserOrganization
 from app.models.job import Job
+from app.models.user_grant import UserGrant  # noqa: E402,F401

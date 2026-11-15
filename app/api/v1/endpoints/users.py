@@ -9,6 +9,7 @@ from app.api.dependencies import get_current_active_user, get_current_active_sup
 from app.db.session import get_db
 from app.core.pagination import page_to_skip
 from app.core.security import verify_password
+from app.models.user_grant import UserGrant
 
 router = APIRouter()
 
@@ -355,3 +356,67 @@ def change_my_password(
         raise HTTPException(status_code=400, detail="新密码不能和原密码相同")
     crud.user.update_password(db, user_id=current_user.user_id, password=new_pwd)
     return Response(data={"user_id": current_user.user_id}, message="密码已修改，下次登录用新密码")
+
+# ── 用户级授权（在角色之外单独追加，只加不减）──
+#
+# 场景：某个角色一次性带进来了十几个项目/按钮，但这个人只该多一个项目、或只该多一个只读接口。
+# 与其为一个用户拆一个新角色，不如在用户上叠加一条授权。语义固定为并集：
+#   最终权限 = 角色权限 ∪ 用户级授权
+# 不提供 deny —— 允许「角色给了但用户被拒」会让每次 403 都要排查两层互相抵消。
+
+GRANT_TYPES = ("repo", "function", "menu", "component")
+
+
+def _grant_map(db: Session, user_id: int) -> dict:
+    rows = db.query(UserGrant).filter(UserGrant.user_id == user_id).all()
+    out = {t: [] for t in GRANT_TYPES}
+    for r in rows:
+        if r.target_type in out:
+            out[r.target_type].append(r.target_id)
+    for k in out:
+        out[k] = sorted(set(out[k]))
+    return out
+
+
+@router.get("/{user_id}/grants", response_model=Response[dict])
+def get_user_grants(
+        *,
+        db: Session = Depends(get_db),
+        user_id: int,
+        current_user: models.User = Depends(get_current_active_user),
+) -> Any:
+    user = crud.user.get(db, user_id=user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return Response(data=_grant_map(db, user_id), message="获取用户单独授权成功")
+
+
+@router.put("/{user_id}/grants", response_model=Response[dict])
+def set_user_grants(
+        *,
+        db: Session = Depends(get_db),
+        user_id: int,
+        payload: dict,
+        current_user: models.User = Depends(get_current_active_superuser),
+) -> Any:
+    """某一类授权整体覆盖：传什么就是什么（空数组 = 全部收回）。
+
+    只覆盖 payload 里出现的 target_type，没出现的类型保持原样——否则前端只改一个 tab，
+    另外三个 tab 的授权会被一起清空。"""
+    user = crud.user.get(db, user_id=user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+
+    ttype = (payload.get("target_type") or "").strip()
+    if ttype not in GRANT_TYPES:
+        raise HTTPException(status_code=400, detail=f"target_type 只能是 {'/'.join(GRANT_TYPES)}")
+
+    raw = payload.get("target_ids") or []
+    ids = sorted({int(x) for x in raw if str(x).strip().isdigit()})
+
+    db.query(UserGrant).filter(UserGrant.user_id == user_id, UserGrant.target_type == ttype).delete()
+    for tid in ids:
+        db.add(UserGrant(user_id=user_id, target_type=ttype, target_id=tid,
+                         granted_by=current_user.username))
+    db.commit()
+    return Response(data=_grant_map(db, user_id), message=f"已保存 {ttype} 授权 {len(ids)} 条")
