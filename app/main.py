@@ -15,6 +15,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 
 from app.middleware.request_timer import request_timer_middleware
+from app.core.authcache import WRITE_METHODS, purge_auth_cache
 from app.core.init_handler import init_system
 from app.schemas import organization, position, user_organization
 
@@ -162,6 +163,23 @@ app.add_middleware(
 
 # 添加请求计时中间件
 app.middleware("http")(request_timer_middleware)
+
+@app.middleware("http")
+async def invalidate_auth_cache_after_write(request: Request, call_next):
+    """写操作成功后通知网关清权限缓存。
+
+    放在中间件而不是逐个端点里加：权限数据散落在角色、功能点、项目分配、用户授权、
+    用户角色等多张表上，逐个端点挂载一定会漏（新增一个端点就漏一个）。
+    判据只看「方法 + 状态码」，与具体业务无关，所以不会随业务演进失效。
+    """
+    response = await call_next(request)
+    if request.method in WRITE_METHODS and response.status_code < 400:
+        path = request.url.path
+        # 登录/刷新令牌不涉及权限数据变更，清缓存纯属浪费
+        if not path.endswith(("/access-token", "/refresh-token", "/swagger-token")):
+            await purge_auth_cache(f"{request.method} {path}")
+    return response
+
 
 # 添加路由
 app.include_router(api_router, prefix="/api")
