@@ -7,6 +7,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
+from app.core import platform_config
+
 from app.schemas.response import ResponseModel as Response
 from fastapi.security import OAuth2PasswordRequestForm
 from app.schemas.token import CustomTokenResponse, TokenData
@@ -37,7 +39,10 @@ def login_access_token(
         raise HTTPException(status_code=400, detail="用户名或密码错误")
     elif not crud.user.is_active(user):
         raise HTTPException(status_code=400, detail="用户被禁用")
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    # 有效期走平台配置（平台设置 → 权限与会话）；只影响之后新签发的 token
+    expire_minutes = platform_config.get_int(
+        "rbac.access_token_expire_minutes", settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(minutes=expire_minutes)
     return {
         "access_token": security.create_access_token(
             user.user_id, expires_delta=access_token_expires
@@ -62,7 +67,10 @@ def login_access_token(
         raise HTTPException(status_code=400, detail="用户名或密码错误")
     elif not crud.user.is_active(user):
         raise HTTPException(status_code=400, detail="用户被禁用")
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    # 有效期走平台配置（平台设置 → 权限与会话）；只影响之后新签发的 token
+    expire_minutes = platform_config.get_int(
+        "rbac.access_token_expire_minutes", settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(minutes=expire_minutes)
     refresh_token_expires = timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
         user.user_id, expires_delta=access_token_expires
@@ -108,7 +116,10 @@ def refresh_token(
         raise HTTPException(status_code=400, detail="用户被禁用")
 
     # 生成新的访问令牌和刷新令牌
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    # 有效期走平台配置（平台设置 → 权限与会话）；只影响之后新签发的 token
+    expire_minutes = platform_config.get_int(
+        "rbac.access_token_expire_minutes", settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(minutes=expire_minutes)
     refresh_token_expires = timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
 
     new_access_token = security.create_access_token(

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
+from app.core import platform_config
 from app.schemas.response import ResponseModel as Response, PageResponseModel, PageData
 from app.api.dependencies import get_current_active_user, get_current_active_superuser
 from app.db.session import get_db
@@ -350,8 +351,10 @@ def change_my_password(
     if not verify_password(payload.old_password, current_user.password):
         raise HTTPException(status_code=400, detail="原密码不正确")
     new_pwd = (payload.new_password or "").strip()
-    if len(new_pwd) < 6:
-        raise HTTPException(status_code=400, detail="新密码至少 6 位")
+    # 最短长度走平台配置（平台设置 → 权限与会话），拉不到就用 6
+    min_len = platform_config.get_int("rbac.password.min_length", 6)
+    if len(new_pwd) < min_len:
+        raise HTTPException(status_code=400, detail=f"新密码至少 {min_len} 位")
     if new_pwd == payload.old_password:
         raise HTTPException(status_code=400, detail="新密码不能和原密码相同")
     crud.user.update_password(db, user_id=current_user.user_id, password=new_pwd)
