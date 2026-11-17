@@ -28,7 +28,10 @@ test:
       - .pip-cache/
   script:
     - python -V
-    - pip install -q -r requirements.txt pytest httpx
+    # 必须用 requirements.local.txt：requirements.txt 里的 nacos-sdk-python 与
+    # pydantic==2.11.1 互斥（pip ResolutionImpossible），本地也是靠裁掉它才装得上的。
+    # RBAC 的 nacos 是懒加载的配置中心 SDK，跑测试不需要。
+    - pip install -q -r requirements.local.txt pytest httpx
     # 夹具只建表不建库，这里先建 zebra_rbac_test（用 psycopg2，不依赖 psql 客户端）
     - |
       python - <<'PY'
