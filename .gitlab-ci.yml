@@ -5,7 +5,7 @@ stages:
 
 test:
   stage: verify
-  image: python:3.11
+  image: python:3.11-slim
   services:
     - name: postgres:16
       alias: postgres
@@ -17,6 +17,7 @@ test:
     PG_PASSWORD: ci-only-not-a-secret
     PG_SERVER: postgres:5432
     PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+    PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
   cache:
     key: pip-$CI_COMMIT_REF_SLUG
     paths:
