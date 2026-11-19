@@ -95,6 +95,10 @@ class CRUDJob:
                     user_id: int) -> User:
         """
         为用户分配岗位
+
+        岗位与用户是多对多（user_jobs 关联表），User 上没有 job_id 列。
+        早先的实现写的是 user.job_id = job_id —— SQLAlchemy 允许给实例挂任意属性，
+        但提交时根本不落库，接口还返回 200，属于「静默不生效」。
         """
         job = db.query(Job).filter(Job.job_id == job_id).first()
         if not job:
@@ -104,22 +108,30 @@ class CRUDJob:
         if not user:
             raise ValueError("用户不存在")
 
-        user.job_id = job_id
-        db.commit()
+        exists = db.query(UserJob).filter(
+            UserJob.job_id == job_id, UserJob.user_id == user_id
+        ).first()
+        if not exists:
+            db.add(UserJob(job_id=job_id, user_id=user_id))
+            db.commit()
         db.refresh(user)
         return user
 
     def remove_user(self,
                     db: Session,
-                    user_id: int) -> User:
+                    user_id: int,
+                    job_id: Optional[int] = None) -> User:
         """
-        移除用户的岗位
+        移除用户的岗位（不传 job_id 就移除该用户的全部岗位关联）
         """
         user = db.query(User).filter(User.user_id == user_id).first()
         if not user:
             raise ValueError("用户不存在")
 
-        user.job_id = None
+        q = db.query(UserJob).filter(UserJob.user_id == user_id)
+        if job_id is not None:
+            q = q.filter(UserJob.job_id == job_id)
+        q.delete(synchronize_session=False)
         db.commit()
         db.refresh(user)
         return user
@@ -131,10 +143,14 @@ class CRUDJob:
                       limit: int = 100) -> List[User]:
         """
         获取岗位关联的用户列表
+
+        走 user_jobs 关联表；早先写的是 User.job_id（这个列根本不存在），
+        接口一调就 AttributeError → 500。
         """
-        return db.query(User).filter(
-            User.job_id == job_id
-        ).offset(skip).limit(limit).all()
+        return (db.query(User)
+                .join(UserJob, UserJob.user_id == User.user_id)
+                .filter(UserJob.job_id == job_id)
+                .offset(skip).limit(limit).all())
 
 
 job = CRUDJob()
