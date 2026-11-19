@@ -1,4 +1,5 @@
 from typing import List, Optional, Dict, Any, Union
+import logging
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
@@ -10,6 +11,8 @@ from app.models.user import User
 from app.models.user_role import UserRole
 from app.models.user_job import UserJob
 from app.schemas.user import UserCreate, UserUpdate
+
+logger = logging.getLogger(__name__)
 
 
 def _max_numeric_employee_number(db: Session) -> int:
@@ -171,8 +174,15 @@ class CRUDUser:
             db_obj.disable_at = None
 
         # 处理角色更新 - 增量更新方式
+        # role_ids = null 表示「这次不改角色」，[] 才是「清空」。
+        # 早先直接 set(None) 会 TypeError → 整条 PUT 变 500：
+        # 用户详情接口在用户没有角色时返回 role_ids: null，前端回写就必然踩到。
         if "role_ids" in update_data:
-            new_role_ids = set(update_data.pop("role_ids", []))
+            raw_role_ids = update_data.pop("role_ids")
+            new_role_ids = None if raw_role_ids is None else set(raw_role_ids)
+        else:
+            new_role_ids = None
+        if new_role_ids is not None:
             # 获取当前用户的角色ID集合
             current_role_ids = {user_role.role_id for user_role in db_obj.user_roles}
 
@@ -193,9 +203,13 @@ class CRUDUser:
                     user_role = UserRole(user_id=db_obj.user_id, role_id=role_id)
                     db.add(user_role)
 
-        # 处理岗位更新 - 增量更新方式
+        # 处理岗位更新 - 增量更新方式（null = 不改，[] = 清空）
         if "job_ids" in update_data:
-            new_job_ids = set(update_data.pop("job_ids", []))
+            raw_job_ids = update_data.pop("job_ids")
+            new_job_ids = None if raw_job_ids is None else set(raw_job_ids)
+        else:
+            new_job_ids = None
+        if new_job_ids is not None:
             # 获取当前用户的岗位ID集合
             current_job_ids = {user_job.job_id for user_job in db_obj.user_jobs}
 
@@ -220,9 +234,17 @@ class CRUDUser:
                         user_job = UserJob(user_id=db_obj.user_id, job_id=job_id)
                         db.add(user_job)
 
+        # 只写真实存在的列：setattr 对不存在的属性会「成功」但不落库，
+        # 这正是 job_id 那条 bug 的成因（写入静默失效）。未知字段至少留一条日志。
+        unknown = []
         for field in obj_data:
             if field in update_data:
-                setattr(db_obj, field, update_data[field])
+                if hasattr(type(db_obj), field):
+                    setattr(db_obj, field, update_data[field])
+                else:
+                    unknown.append(field)
+        if unknown:
+            logger.warning("更新用户 %s 时忽略未知字段：%s", db_obj.user_id, ", ".join(sorted(unknown)))
 
         db.add(db_obj)
         db.commit()
