@@ -189,6 +189,10 @@ ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
 |---|---|---|
 | `POST /api/login/refresh-token` | 修复：`verify_token` 曾引用不存在的 `settings.JWT_ALGORITHM`，任何令牌都抛 `AttributeError` → 恒 500 | 令牌过期后终于可以续期；非法令牌现在返回 401 而不是 500 |
 | `GET /api/users/{user_id}/job` | 修复：曾访问不存在的 `user.job` → 恒 500。现在读 `user.user_jobs` 返回列表 | **响应体由单个对象变为数组**；未分配岗位仍返回 404「用户未分配岗位」 |
+| `GET /api/users`（列表） | 修复：`UserInDB.email` 是 `EmailStr`，库里只要有一行不合法邮箱（如服务账号 `svc-alert@local`）就 `ResponseValidationError` → 整页 500 | 输出模型 email 放宽为 `str`，**写入仍走 `EmailStr` 校验**。教训：一行脏数据不该让整张名单打不开 |
+| 服务账号邮箱规范 | 新增服务账号请用合法邮箱（`svc-x@example.com`）。历史上的非法值已修 | 自检的权限矩阵/关键路径都依赖 `GET /users`，这一页 500 会连坐三个检查项 |
+| `GET /api/users`（列表） | 修复：`UserInDB.email` 是 `EmailStr`，库里只要有一行不合法邮箱（如服务账号 `svc-alert@local`）就 `ResponseValidationError` → 整页 500 | 输出模型 email 放宽为 `str`；**写入仍走 `EmailStr` 校验**。教训：一行脏数据不该让整张名单打不开 |
+| `allow_conflict`（服务账号） | 新增服务账号请用合法邮箱（`svc-x@example.com`）。历史上的非法值已修 | 自检里的权限矩阵/关键路径都依赖 `GET /users`，脏数据会让它们一起变红 |
 
 若前端曾按对象解析 `/users/{id}/job`，需改成数组（ZebraAdmin 目前未调用该接口）。
 

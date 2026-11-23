@@ -33,14 +33,18 @@ def _read_env_file(path: str) -> dict:
 
 
 _deploy_env = _read_env_file(_DEPLOY_ENV)
-for _key in ("PG_USER", "PG_PASSWORD"):
-    if not os.environ.get(_key) and _deploy_env.get(_key):
-        os.environ[_key] = _deploy_env[_key]
+# stack.env 里有本机的真实端口（PG 发布在 15432）；缺了它测试会去连 5432 然后一片 OperationalError
+_stack_env = _read_env_file(os.path.join(os.path.dirname(_native_path(_DEPLOY_ENV)), "local", "stack.env"))
+for _key in ("PG_USER", "PG_PASSWORD", "PG_SERVER", "PG_PORT"):
+    if not os.environ.get(_key):
+        _val = _deploy_env.get(_key) or _stack_env.get(_key)
+        if _val:
+            os.environ[_key] = _val
 
 os.environ["PG_DB"] = "zebra_rbac_test"  # 硬性锁定：只允许测试库
-os.environ.setdefault("PG_SERVER", "127.0.0.1:5432")
+os.environ.setdefault("PG_SERVER", "127.0.0.1")
 if ":" not in os.environ["PG_SERVER"]:
-    os.environ["PG_SERVER"] += ":5432"
+    os.environ["PG_SERVER"] += ":" + os.environ.get("PG_PORT", "5432")
 _uri_override = os.environ.get("SQLALCHEMY_DATABASE_URI")
 if _uri_override and "zebra_rbac_test" not in _uri_override:
     os.environ.pop("SQLALCHEMY_DATABASE_URI")
