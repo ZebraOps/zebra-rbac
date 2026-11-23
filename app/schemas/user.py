@@ -44,6 +44,10 @@ class UserLogin(BaseModel):
 
 
 class UserInDB(UserBase):
+    # 输出模型把 email 放宽成 str：写入仍走 UserBase 的 EmailStr 校验，
+    # 但读列表时不能因为一行脏数据（服务账号 `svc-x@local` 这类）整页 500。
+    # 2026-11-23：就是这条把「权限矩阵」自检顶成 500 的。
+    email: Optional[str] = None
     user_id: int
     superuser: str
     status: str
