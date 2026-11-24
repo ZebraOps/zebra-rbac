@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLAlchemy-2.0-CC2927?logo=sqlalchemy&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
-  <img src="https://img.shields.io/badge/License-MIT-green" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" />
 </div>
 
 ---
@@ -265,7 +265,7 @@ ZebraRBAC/
 ├── init_db.py                    # 数据库初始化脚本（建表 + 默认数据）
 ├── create_admin.py               # 创建管理员账号（口令运行脚本时输入）
 ├── create_initial_data.py        # 导入初始权限数据
-├── LICENSE                       # MIT 开源协议
+├── LICENSE                       # Apache-2.0 开源协议
 └── README.md                     # 项目文档
 ```
 
@@ -511,7 +511,7 @@ ZebraDeployment               ← Docker Compose 基础设施
 
 ## 📄 License
 
-本项目采用 MIT 许可证，详见 [LICENSE](./LICENSE) 文件。
+本项目采用 Apache License 2.0，详见 [LICENSE](./LICENSE) 与 [NOTICE](./NOTICE)。
 
 ## 🧪 测试与质量现状
 

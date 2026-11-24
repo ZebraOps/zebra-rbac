@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLAlchemy-2.0-CC2927?logo=sqlalchemy&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
-  <img src="https://img.shields.io/badge/License-MIT-green" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" />
 </div>
 
 ---
@@ -234,7 +234,7 @@ ZebraRBAC/
 ├── init_db.py                    # Database initialization script (create tables + default data)
 ├── create_admin.py               # Create admin account (password prompted at runtime)
 ├── create_initial_data.py        # Import initial permission data
-├── LICENSE                       # MIT License
+├── LICENSE                       # Apache License 2.0
 └── README.md                     # Project documentation
 ```
 
@@ -469,4 +469,4 @@ To contribute code improvements:
 
 ## 📄 License
 
-This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for details.
+This project is licensed under the Apache License 2.0. See the [LICENSE](./LICENSE) file for details.
