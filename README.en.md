@@ -1,6 +1,6 @@
 <div align="center">
   <h1>Zebra-RBAC</h1>
-  <span><a href="./README.md">Chinese</a> | English</span>
+  <span><a href="./README.md">中文</a> | English</span>
   <br/><br/>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
@@ -9,6 +9,8 @@
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-Apache%202.0-blue" />
 </div>
+
+> Part of [ZebraOps](https://github.com/ZebraOps/zebraops) — the platform's identity and permission centre.
 
 ---
 
@@ -28,9 +30,12 @@
 - 🏢 **Organization Structure** — Multi-dimensional management (departments/positions/jobs), support user multi-organization membership
 - 🚀 **Async Architecture** — FastAPI + SQLAlchemy 2.0 AsyncSession, high-performance async I/O
 - 📋 **RESTful API** — Unified response format, auto-validation, Swagger/ReDoc documentation
-- 🔄 **Database Migration** — Complete Alembic migration chain (14 steps), migrated from MySQL to PostgreSQL
+- 🔄 **Database Migration** — Complete Alembic migration chain (17 revisions), migrated from MySQL to PostgreSQL
 - 🛡️ **Gateway Integration** — Provides `/api/authorization` endpoint for ZebraGateway, returns complete permission data
+- 🗂️ **Resource-level scoping** — `role_repos` / `role_collections` bind roles to CI/CD projects and RAG collections; `user_grants` adds **allow-only** per-user exceptions (no deny rules, by design)
+- ⚙️ **Hot-reloadable policy** — password minimum length and access-token lifetime come from platform config (30 s TTL, falls back to code defaults)
 - 📊 **Initialization Scripts** — Auto-create tables, admin user, and default permission data
+- 🧪 **Test suite** — 107 pytest cases (auth, users, roles, organizations, regression packs) against a hard-locked `zebra_rbac_test` database
 - ⚡ **High Extensibility** — Modular design (CRUD/Schemas/Models separation), easy for secondary development
 
 ---
@@ -45,11 +50,35 @@
 | **Database Driver**| [psycopg2-binary](https://www.psycopg.org/) 2.9.10 (PostgreSQL driver)                          |
 | **Database**       | PostgreSQL 17 (`zebra_rbac` database, migrated from MySQL)                                       |
 | **Data Validation**| [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                               |
-| **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (14-step migration chain)                       |
+| **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (17-revision migration chain)                       |
 | **Authentication** | JWT (HS256 algorithm), [python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
 | **ASGI Server**    | [Uvicorn](https://www.uvicorn.org/) 0.34 (production: Gunicorn + Uvicorn workers recommended)   |
 | **Config Center**  | Nacos 3.x (`nacos-sdk-python` 3.2.0 + YAML-based config loading)                                |
 | **Dependency Mgmt**| pip + requirements.txt (virtual environment recommended)                                         |
+
+---
+
+## 🧭 Where ZebraRBAC Sits in ZebraOps
+
+The platform has six services. If each one implemented its own authorisation, "system A lets me delete,
+system B doesn't" becomes normal. ZebraRBAC collapses authorisation into three layers:
+
+```
+user ──< group >── role ──< permission point (Function) ──< menu / component
+ │
+ └── organisation / position / job (HR dimension, decoupled from authorisation)
+```
+
+- **The permission point is the only security boundary**: `method + uri`, where `uri` supports `{id}`
+  templates and the gateway matches real paths with the same template.
+- **Menu/component permissions only control frontend visibility** — they are not a security boundary.
+- **The gateway asks on every request** (results cached for `CacheTTL` seconds). If ZebraRBAC is down,
+  the gateway denies — it never fails open.
+
+**How the AI layer plugs in**: the assistant does not touch the database directly; it calls the gateway
+over MCP, and the gateway authenticates here. `agent-mcp` is a dedicated least-privilege account
+(read-only business access plus `agent:read` / `agent:incident:write`, **no approval rights**); negative
+calls must return 403.
 
 ---
 
@@ -96,6 +125,10 @@ NACOS_PASSWORD=nacos
 > `SECRET_KEY` must match ZebraGateway's JWT secret.
 >
 > Leaving `NACOS_NAMESPACE` empty uses the default `public` namespace.
+>
+> In the local compose stack PostgreSQL is published on **15432**, not 5432 (`deploy/local/stack.env`).
+> The test suite reads `deploy/.env` first, then `deploy/local/stack.env`, so it picks up the real port —
+> the default `5432` only applies when neither file is present.
 
 ### 4. Initialize Database
 
@@ -165,6 +198,18 @@ After starting the service, access the following URLs to view API documentation:
 - **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
 - **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
 
+### Recent behaviour changes (2026-11)
+
+| Endpoint | Change | Impact |
+|---|---|---|
+| `POST /api/login/refresh-token` | Fixed: `verify_token` referenced a non-existent `settings.JWT_ALGORITHM`, so every token raised `AttributeError` → permanent 500 | Tokens can finally be refreshed; invalid tokens now return 401 instead of 500 |
+| `GET /api/users/{user_id}/job` | Fixed: the handler read a non-existent `user.job` → permanent 500. It now reads `user.user_jobs` and returns a list | **The response body changed from one object to an array**; a user with no position still gets a 404 ("user has no position assigned") |
+| `GET /api/users` (list) | Fixed: `UserInDB.email` was `EmailStr`, so a single malformed address in the table (e.g. the service account `svc-alert@local`) raised `ResponseValidationError` → the whole page 500'd | The **output** model widened `email` to `str`; **writes still go through `EmailStr`**. Lesson: one dirty row must not make the user list unreadable |
+| Service-account emails | New service accounts must use a valid address (`svc-x@example.com`). Historical invalid values have been fixed | The self-checks (permission matrix / critical paths) all depend on `GET /users`; a 500 there turns three checks red at once |
+
+If a client parsed `/users/{id}/job` as an object, it must switch to an array (ZebraAdmin does not call
+this endpoint today).
+
 ---
 
 ## 🌳 Directory Structure
@@ -213,6 +258,9 @@ ZebraRBAC/
 │   │   ├── role_menu.py          # Role-menu permission
 │   │   ├── role_function.py      # Role-function permission
 │   │   ├── role_component.py     # Role-component permission
+│   │   ├── role_repo.py          # Role-project (resource scope)
+│   │   ├── role_collection.py    # Role-RAG collection scope
+│   │   ├── user_grant.py         # Per-user allow-only grants
 │   │   ├── user_organization.py  # User-organization relation
 │   │   └── user_job.py           # User-job relation
 │   ├── schemas/                  # Pydantic request/response schemas
@@ -222,20 +270,25 @@ ZebraRBAC/
 │   └── utils/                    # Utility functions
 ├── migrations/                   # Alembic database migrations
 │   ├── env.py                    # Alembic environment config
-│   └── versions/                 # Migration version files (14-step chain)
+│   └── versions/                 # Migration version files (17-revision chain)
 │       ├── a0d862cc3361_init.py  # Initialize table structure
 │       ├── 230963af0176_function_add_uri.py
 │       ├── 49fc84cf0e3e_function_model_change.py
 │       ├── a601bfea69c7_remove_menu_group_relation.py
 │       └── ...
 ├── alembic.ini                   # Alembic configuration file
+├── conftest.py                   # pytest bootstrap (env before app import, test DB lock)
+├── pytest.ini                    # pytest settings (testpaths, pythonpath)
+├── tests/                        # pytest suite (auth / users / roles / orgs / regressions)
 ├── requirements.txt              # Python dependencies
 ├── .env                          # Environment variables (create manually, not in git)
 ├── init_db.py                    # Database initialization script (create tables + default data)
 ├── create_admin.py               # Create admin account (password prompted at runtime)
 ├── create_initial_data.py        # Import initial permission data
 ├── LICENSE                       # Apache License 2.0
-└── README.md                     # Project documentation
+├── NOTICE                        # Attribution notice
+├── README.md                     # Project documentation (Chinese)
+└── README.en.md                  # Project documentation (English)
 ```
 
 ---
@@ -267,15 +320,41 @@ ZebraRBAC/
 - Position, job management
 - User-organization-position-job association
 
+### 📁 Project-level permissions
+
+On top of the three levels, one more **resource-level** scope: roles are bound to projects
+(`zebra_cicd.repos`) and knowledge-base collections, so a user only sees what has been granted.
+
+| Table | Purpose |
+|---|---|
+| `role_repos` | role ↔ project (multi-to-many, stores `repo_id` only — the project lives in the CICD database, so no cross-database FK) |
+| `role_collections` | role ↔ RAG collection, same idea |
+| `user_grants` | per-user extra grant (`repo` / `function` / `menu` / `component` / `collection`), **allow-only** |
+
+Rules of thumb:
+
+- **Default deny** — an account with no project assignment sees no projects (intentionally the opposite
+  of most PaaS products).
+- The gateway unions "role projects ∪ user grants", then intersects with function permissions; both must
+  pass.
+- `user_grants` has no deny rule on purpose: once "the role allows it but this user is denied" exists,
+  every 403 investigation turns into untangling two canceling layers. To narrow someone, give them a
+  smaller role.
+
+### ⚙️ Platform configuration (`platform_config`, 30 s hot reload)
+
+Two policies that used to be hard-coded are now platform settings:
+
+| Key | Default | Applies to |
+|---|---|---|
+| `rbac.password.min_length` | 6 | password check in `POST /api/users/me/password` |
+| `rbac.access_token_expire_minutes` | 11520 (8 days) | token lifetime at login |
+
+Implementation: `app/core/platform_config.py` — 30 s TTL cache, falls back to the default on any error,
+never blocks login or password change. Without `ZEBRA_INTERNAL_TOKEN` it silently uses the defaults
+(no error), which is the first thing to check when "I changed the setting and nothing happened".
+
 ---
-
-## 🛡️ Gateway Integration
-
-- Feature point permissions
-- Menu permissions
-- Component permissions
-- Interface permissions
-- Custom permission combinations
 
 ## 🛡️ Gateway Integration
 
@@ -283,23 +362,38 @@ ZebraRBAC provides two key endpoints for [ZebraGateway](../ZebraGateway) to call
 
 ### 🔐 `GET /api/authorization`
 
-Gateway authentication endpoint, returns complete permission data for current user:
+Gateway authentication endpoint, returns the complete permission payload for the current user:
 
 ```json
 {
-  "all": false,
-  "functions": [
-    {"method": "GET", "uri": "/api/users"},
-    {"method": "POST", "uri": "/api/users"}
-  ],
-  "menus": [...],
-  "components": {"orgAddBtn": true, ...}
+  "code": 200,
+  "message": "success",
+  "data": {
+    "userId": 7, "userName": "alice", "nickName": "Alice", "email": "alice@example.com",
+    "roles": {"all": false, "data": ["ops"]},
+    "menus": {"all": false, "data": {"/permission": true, "/permission/menus": true}},
+    "permissions": {
+      "all": false,
+      "functions": [
+        {"method": "GET", "uri": "/api/users"},
+        {"method": "PUT", "uri": "/api/users/{id}"}
+      ],
+      "components": {"orgAddBtn": true},
+      "component_labels": {"orgAddBtn": "Add organisation"}
+    },
+    "projects":    {"all": false, "data": [3, 5]},
+    "collections": {"all": false, "data": [11]},
+    "grants": {"repo": [], "function": [], "menu": [], "component": [], "collection": []}
+  }
 }
 ```
 
-- `all = true` indicates super admin, gateway allows all requests
-- `functions` used for gateway-layer API-level authorization
-- `menus` and `components` used for frontend dynamic rendering
+- `all = true` in any block means that block is unrestricted (super admin); the gateway allows everything
+- `permissions.functions` drives API-level authorisation at the gateway layer
+- `projects` / `collections` are resource scopes: `role_repos` ∪ `role_collections` ∪ per-user grants.
+  `all = false` with an empty list means **no access at all** (default-deny, deliberately the opposite of
+  most PaaS products)
+- `grants` exposes the raw user-level grant ids so "where did this permission come from?" can be answered
 
 ### 🗺️ `GET /api/route/getUserRoutes`
 
@@ -325,9 +419,9 @@ Frontend dynamic route endpoint, returns visible menu tree for current user:
 
 | Prefix                    | Description               |
 | ------------------------- | ------------------------- |
-| `/api/login`              | Login / Token             |
-| `/api/users`              | User management           |
-| `/api/roles`              | Role management           |
+| `/api/login`              | Login / Token refresh     |
+| `/api/users`              | User management (includes `/{id}/roles`, `/{id}/job`, `/{id}/grants`, `/me/password`, `/me/avatar`) |
+| `/api/roles`              | Role management (includes `/{id}/repos` for project scoping) |
 | `/api/menus`              | Menu management           |
 | `/api/functions`          | Function permission mgmt  |
 | `/api/components`         | Component permission mgmt |
@@ -338,6 +432,12 @@ Frontend dynamic route endpoint, returns visible menu tree for current user:
 | `/api/user-organizations` | User-organization relation|
 | `/api/authorization`      | Gateway auth endpoint     |
 | `/api/route`              | Frontend dynamic routes   |
+
+The service is mounted under `/api` (`app.include_router(api_router, prefix="/api")`), so through the
+gateway the same paths appear as `/rbac/...`.
+
+`PUT /api/users/{id}/grants` overwrites **only the `target_type` present in the body** — untouched types
+keep their rows, otherwise editing one tab in the UI would wipe the other four.
 
 ---
 
@@ -369,7 +469,7 @@ For detailed API documentation, visit the `/docs` endpoint.
 
 ---
 
-## � Relationship with Other Zebra Services
+## 🧭 Relationship with Other Zebra Services
 
 ```
 ZebraAdmin (React 19)         ← Frontend management interface
@@ -419,7 +519,7 @@ ZebraDeployment               ← Docker Compose Infrastructure
 
 ---
 
-## �📌 Important Notes
+## 📌 Important Notes
 
 - Requires **Python 3.12** or higher (virtual environment venv recommended)
 - Uses **PostgreSQL 17** database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
@@ -438,10 +538,9 @@ ZebraDeployment               ← Docker Compose Infrastructure
 - [ ] Optimize permission validation middleware for fine-grained rule support
 - [ ] Support OAuth2/SAML and other third-party authentication methods
 - [ ] Permission operation audit logging functionality
-- [ ] Comprehensive unit test coverage
+- [ ] Broader unit test coverage (the current suite covers auth, users, roles, organizations and the R1–R7 regression packs)
 - [ ] Performance optimization and caching mechanisms
 - [ ] CI/CD pipeline integration
-- [ ] Provide Chinese documentation
 
 ---
 
@@ -458,7 +557,6 @@ To contribute code improvements:
 
 ---
 
-
 ## 💬 Contact & Support
 
 - **Report Issues**: Please use GitHub Issues
@@ -467,6 +565,96 @@ To contribute code improvements:
 
 ---
 
+## ⚠️ Known Limitations
+
+- **No load or gateway end-to-end tests in this repo** — API behaviour is covered, but the
+  gateway↔RBAC authorisation path is exercised by the platform self-checks, not by pytest.
+- **Permission points are registered by hand** — a new endpoint without a `functions` row is denied by the
+  gateway ("no permission point = deny"). Safe, but the 403 is hard to explain without knowing this rule.
+- **Positions and organisations do not participate in authorisation** — `positions` / `user_organizations`
+  are HR presentation only.
+- **`user_grants` is allow-only** — there is no deny rule, so "this user must lose one permission" is
+  expressed by changing their role.
+- **Default-deny project scoping** — an account with no project assignment sees no projects at all. This is
+  intentional, and it surprises everyone the first time.
+- **Email strictness moved, it did not disappear** — output widened to `str`, but writes are still
+  `EmailStr`, and historical rows may hold invalid values. Use `svc-x@example.com` style addresses.
+- **Nacos is optional** — without it the service runs on `.env` plus `start.sh` defaults.
+- **Alembic's 17-revision chain predates the PostgreSQL move** — old revisions may carry ordering dependencies;
+  when rebuilding a database from scratch, prefer `init_db.py`.
+
+---
+
 ## 📄 License
 
-This project is licensed under the Apache License 2.0. See the [LICENSE](./LICENSE) file for details.
+This project is licensed under the Apache License 2.0 — see [LICENSE](./LICENSE) for the full text and
+[NOTICE](./NOTICE) for attribution.
+
+---
+
+## 🧪 Testing & Quality
+
+Run from the repository root:
+
+```bash
+pytest            # 107 tests, ~40 s on a local PostgreSQL
+```
+
+The suite is self-contained and deliberately paranoid (`conftest.py`):
+
+- Environment variables are set **before any `app.*` import** — `app.core.config` instantiates `Settings`
+  at import time, and `app.db.session` builds the engine right after it.
+- Connection settings come from `$ZEBRA_DEPLOY_ENV` (default `F:/code/ZebraAgent/deploy/.env`), then from
+  the sibling `deploy/local/stack.env` — that is where the local PostgreSQL port (**15432**) lives.
+  Without it the fixtures would try 5432 and every test would die with `OperationalError`; that is exactly
+  why the suite used to report 107 errors and had never actually run.
+- `PG_DB` is hard-locked to `zebra_rbac_test` and re-checked after import (Settings, SQLAlchemy URI and
+  `engine.url.database`); any mismatch aborts the session with `pytest.exit` — a test run can never touch
+  the production database.
+- Tables are created from ORM metadata per session, `TRUNCATE ... RESTART IDENTITY CASCADE` between tests,
+  bcrypt rounds lowered to 4 at runtime only, and the `TestClient` overrides `get_db` without triggering
+  the lifespan (so no Nacos connection).
+
+Coverage by file: `test_auth.py`, `test_users.py`, `test_roles.py`, `test_organizations.py`, plus the
+`test_regressions_r3_r4_r5.py` / `test_regressions_r6_r7.py` packs that pin the fixed defects.
+
+---
+
+## 🔐 Credentials & configuration
+
+This repository contains **no real credentials**:
+
+- `.env` is ignored by git; only `.env.example` is tracked. Copy it and fill in your own values.
+- Anything sensitive (database password, JWT secret) is injected through environment variables.
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | JWT signing key — must match ZebraGateway's `JWTSecret` |
+| `PG_SERVER` / `PG_USER` / `PG_PASSWORD` / `PG_DB` | PostgreSQL connection |
+| `ZEBRA_INTERNAL_TOKEN` | Lets the service read platform config (`/internal/settings/effective`); without it the defaults are used silently |
+| `NACOS_*` | Optional config centre / service registration |
+
+> Early commits may still contain plaintext passwords. The repository is private, but **rotating** the
+> Jenkins / GitLab / PostgreSQL credentials and keeping the new values only in your local `.env` is the
+> safer default.
+
+---
+
+## 🔗 Related repositories
+
+The platform is split by repository, all hosted in the private ZebraOps GitLab group:
+
+| Repository | Role |
+|---|---|
+| [ZebraAdmin](https://gitlab.com/zebra-ops/zebra-admin) | Frontend console |
+| [ZebraGateway](https://gitlab.com/zebra-ops/zebra-gateway) | API gateway (auth + reverse proxy) |
+| [ZebraRBAC](https://gitlab.com/zebra-ops/zebra-rbac) | Identity and permission centre |
+| [ZebraCICD](https://gitlab.com/zebra-ops/zebra-cicd) | Release / Kubernetes execution hub |
+| [ZebraRAG](https://gitlab.com/zebra-ops/zebra-rag) | Knowledge base and retrieval |
+| [ZebraAgent](https://gitlab.com/zebra-ops/zebra-agent) | AI layer: MCP tool surface + assistant |
+
+## 📚 Documentation
+
+- Design system and frontend conventions: `DESIGN.md`
+- Platform overview, AI-native transformation log, runbooks: Notion "ZebraOps" space
+- Local deployment notes (including pitfalls): Obsidian vault `NumaStudio/300_Engineering/zebra-ops/`
