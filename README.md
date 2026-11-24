@@ -28,7 +28,7 @@
 - 🏢 **组织架构** — 部门/岗位/职位多维度管理，支持用户多组织归属
 - 🚀 **异步架构** — FastAPI + SQLAlchemy 2.0 AsyncSession，高性能异步 I/O
 - 📋 **RESTful API** — 统一响应格式，自动校验，Swagger/ReDoc 文档
-- 🔄 **数据库迁移** — Alembic 完整迁移链（14 步），已从 MySQL 迁移至 PostgreSQL
+- 🔄 **数据库迁移** — Alembic 完整迁移链（17 步），已从 MySQL 迁移至 PostgreSQL
 - 🛡️ **网关集成** — 提供 `/api/authorization` 接口供 ZebraGateway 调用，返回完整权限数据
 - 📊 **初始化脚本** — 自动建表、创建管理员、导入默认权限数据
 - ⚡ **高扩展性** — 模块化设计（CRUD/Schemas/Models 分离），易于二次开发
@@ -45,7 +45,7 @@
 | **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 驱动）                          |
 | **数据库**     | PostgreSQL 17（`zebra_rbac` 库，已从 MySQL 迁移）                                              |
 | **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                              |
-| **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（14 步迁移链）                                 |
+| **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（17 步迁移链）                                 |
 | **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
 | **ASGI 服务器**| [Uvicorn](https://www.uvicorn.org/) 0.34（生产建议 Gunicorn + Uvicorn workers）                |
 | **配置中心**   | Nacos 3.x（`nacos-sdk-python` 3.2.0 + YAML 配置加载）                                          |
@@ -253,7 +253,7 @@ ZebraRBAC/
 │   └── utils/                    # 工具函数
 ├── migrations/                   # Alembic 数据库迁移
 │   ├── env.py                    # Alembic 环境配置
-│   └── versions/                 # 迁移版本文件（14 步迁移链）
+│   └── versions/                 # 迁移版本文件（17 步迁移链）
 │       ├── a0d862cc3361_init.py  # 初始化表结构
 │       ├── 230963af0176_function_add_uri.py
 │       ├── 49fc84cf0e3e_function_model_change.py
@@ -529,7 +529,7 @@ ZebraDeployment               ← Docker Compose 基础设施
 - **权限点靠人肉登记**：新增接口忘了登记，网关按「无权限点 = 拒绝」处理，表现为 403；安全但难排查。
 - **岗位不参与鉴权**：`positions` / `user_organizations` 目前只做人事展示。
 - **Nacos 是可选依赖**：不接也能跑，走 `start.sh` 导出的默认值。
-- **Alembic 迁移链 14 步且从 MySQL 迁来**，历史迁移在新库上可能有顺序依赖，重建库建议直接 `init_db.py`。
+- **Alembic 迁移链 17 步且从 MySQL 迁来**，历史迁移在新库上可能有顺序依赖，重建库建议直接 `init_db.py`。
 
 ---
 
