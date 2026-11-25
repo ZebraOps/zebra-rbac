@@ -28,7 +28,7 @@
 - 🏢 **组织架构** — 部门/岗位/职位多维度管理，支持用户多组织归属
 - 🚀 **异步架构** — FastAPI + SQLAlchemy 2.0 AsyncSession，高性能异步 I/O
 - 📋 **RESTful API** — 统一响应格式，自动校验，Swagger/ReDoc 文档
-- 🔄 **数据库迁移** — Alembic 完整迁移链（17 步），已从 MySQL 迁移至 PostgreSQL
+- 🔄 **数据库迁移** — Alembic 完整迁移链（17 步）
 - 🛡️ **网关集成** — 提供 `/api/authorization` 接口供 ZebraGateway 调用，返回完整权限数据
 - 📊 **初始化脚本** — 自动建表、创建管理员、导入默认权限数据
 - ⚡ **高扩展性** — 模块化设计（CRUD/Schemas/Models 分离），易于二次开发
@@ -43,7 +43,7 @@
 | **Web 框架**   | [FastAPI](https://fastapi.tiangolo.com/) 0.115（异步 ASGI 框架）                               |
 | **ORM**        | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession（异步会话）                       |
 | **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 驱动）                          |
-| **数据库**     | PostgreSQL 17（`zebra_rbac` 库，已从 MySQL 迁移）                                              |
+| **数据库**     | PostgreSQL 17（`zebra_rbac` 库）                                              |
 | **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                              |
 | **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（17 步迁移链）                                 |
 | **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
@@ -172,7 +172,7 @@ ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
 
 ### 配置导入
 
-请先在 Nacos 中导入 `zebra-rbac.yaml`，再启动服务。导入说明见 ZebraDeployment 中的 Nacos 文档。
+请先在 Nacos 中导入 `zebra-rbac.yaml`，再启动服务。
 
 ---
 
@@ -182,21 +182,6 @@ ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
 
 - **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
 - **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
-
-### 近期行为变更（2026-11）
-
-| 接口 | 变更 | 影响 |
-|---|---|---|
-| `POST /api/login/refresh-token` | 修复：`verify_token` 曾引用不存在的 `settings.JWT_ALGORITHM`，任何令牌都抛 `AttributeError` → 恒 500 | 令牌过期后终于可以续期；非法令牌现在返回 401 而不是 500 |
-| `GET /api/users/{user_id}/job` | 修复：曾访问不存在的 `user.job` → 恒 500。现在读 `user.user_jobs` 返回列表 | **响应体由单个对象变为数组**；未分配岗位仍返回 404「用户未分配岗位」 |
-| `GET /api/users`（列表） | 修复：`UserInDB.email` 是 `EmailStr`，库里只要有一行不合法邮箱（如服务账号 `svc-alert@local`）就 `ResponseValidationError` → 整页 500 | 输出模型 email 放宽为 `str`，**写入仍走 `EmailStr` 校验**。教训：一行脏数据不该让整张名单打不开 |
-| 服务账号邮箱规范 | 新增服务账号请用合法邮箱（`svc-x@example.com`）。历史上的非法值已修 | 自检的权限矩阵/关键路径都依赖 `GET /users`，这一页 500 会连坐三个检查项 |
-| `GET /api/users`（列表） | 修复：`UserInDB.email` 是 `EmailStr`，库里只要有一行不合法邮箱（如服务账号 `svc-alert@local`）就 `ResponseValidationError` → 整页 500 | 输出模型 email 放宽为 `str`；**写入仍走 `EmailStr` 校验**。教训：一行脏数据不该让整张名单打不开 |
-| `allow_conflict`（服务账号） | 新增服务账号请用合法邮箱（`svc-x@example.com`）。历史上的非法值已修 | 自检里的权限矩阵/关键路径都依赖 `GET /users`，脏数据会让它们一起变红 |
-
-若前端曾按对象解析 `/users/{id}/job`，需改成数组（ZebraAdmin 目前未调用该接口）。
-
----
 
 ## 🌳 目录结构
 
@@ -321,7 +306,7 @@ ZebraRBAC/
 - 岗位、职位管理
 - 用户-组织-岗位-职位关联
 
-## � 网关集成
+## 🚪 网关集成
 
 ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
 
@@ -411,7 +396,7 @@ curl http://localhost:4122/api/route/getUserRoutes \
 
 ---
 
-## � 与其他 Zebra 服务的关系
+## 🧭 与其他 Zebra 服务的关系
 
 ```
 ZebraAdmin (React 19)         ← 前端管理界面
@@ -434,10 +419,8 @@ ZebraGateway (Go + Gin)       ← API 网关
     ├──► ZebraCICD (Go)           ← CI/CD 管理
     │
     └──► 其他后端服务               ← 业务服务
-
-ZebraDeployment               ← Docker Compose 基础设施
     ├── PostgreSQL 17          ← 数据持久化
-    │   ├── zebra_rbac         ← 权限数据（已从 MySQL 迁移）
+    │   ├── zebra_rbac         ← 权限数据
     │   └── zebra_gateway      ← 路由配置
     ├── GitLab CE 18.5
     ├── Jenkins 2.506
@@ -461,11 +444,11 @@ ZebraDeployment               ← Docker Compose 基础设施
 
 ---
 
-## �📌 注意事项
+## 📌 注意事项
 
 - 需要 **Python 3.12** 及以上版本（推荐使用虚拟环境 venv）
 - 使用 **PostgreSQL 17** 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
-- 数据库已从 **MySQL 迁移至 PostgreSQL**，连接字符串格式：`postgresql+psycopg2://user:pass@host/db`
+- 连接字符串格式：`postgresql+psycopg2://user:pass@host/db`
 - **`SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致**，否则网关无法验证 Token
 - 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等），通过环境变量注入
 - 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理
@@ -515,17 +498,14 @@ ZebraDeployment               ← Docker Compose 基础设施
 
 ## 🧪 测试与质量现状
 
-**本仓库没有自动化测试**（历史欠账，已知）。当前靠三条线守：
-
-1. `agent_api/provision_agent_user.py` 的负向权限校验：逐个接口确认未授权时返回 403 而不是 200。
-2. 网关鉴权链路联调：`GET /rbac/users` 等真实请求带/不带 token 各测一遍。
+**107 个测试函数**（`pytest tests -q`，建独立 `zebra_rbac_test` 库），覆盖用户/角色/菜单/功能点/组件/组织/岗位 CRUD、JWT 签发与验签、权限路由树构建、数据范围等。另有三条线守护：① `agent_api/provision_agent_user.py` 负向权限校验（未授权返回 403 而非 200）；② 网关鉴权链路联调；③ 每日自检的权限矩阵（每个接口的功能点权限断言）。
 3. 小马端到端演练：读 → 写 → 审批 → 执行 → 回滚。
 
 补 pytest 是下一步 P1 项。
 
 ## ⚠️ 已知限制
 
-- **无自动化测试**，改动靠手工回归。
+- **测试覆盖以 CRUD 与鉴权为主**，复杂权限组合场景仍靠手工回归。
 - **权限点靠人肉登记**：新增接口忘了登记，网关按「无权限点 = 拒绝」处理，表现为 403；安全但难排查。
 - **岗位不参与鉴权**：`positions` / `user_organizations` 目前只做人事展示。
 - **Nacos 是可选依赖**：不接也能跑，走 `start.sh` 导出的默认值。
@@ -538,16 +518,15 @@ ZebraDeployment               ← Docker Compose 基础设施
 本仓库**不含任何真实凭据**：
 
 - `.env` / `deploy/local/stack.env` 已从版本库移除并加入 `.gitignore`，只保留 `.env.example` / `stack.env.example` 模板。
-- 配置文件（`config/configs.yaml`）中的 `DatabaseURL`、`JWTSecret`、`JenkinsPass`、`GitLabToken`、`redis.password` 等字段已清空，一律由环境变量注入。
+- 配置文件中的 `SECRET_KEY`、`DATABASEURL` 等敏感字段已清空，由环境变量注入。
 - 需要本地运行时：`cp .env.example .env` 后填自己的值。
 
 | 变量 | 用途 |
 |---|---|
-| `SECRET_KEY` / `ZEBRA_GW_APP_JWTSECRET` | JWT 签名密钥，RBAC 与 Gateway 必须一致 |
-| `PG_*` / `ZEBRA_APP_DATABASEURL` | PostgreSQL 连接 |
-| `ZEBRA_APP_JENKINSPASS`、`ZEBRA_APP_GITLABTOKEN` | 外部系统凭据 |
+| `SECRET_KEY` | JWT 签名密钥（RBAC 是签发方，Gateway / RAG 等验签方需与之一致） |
+| `ZEBRA_APP_DATABASEURL` | PostgreSQL 连接（`zebra_rbac` 库） |
 
-> 历史提交里可能仍残留早期明文口令。仓库为私有，但**建议轮换** Jenkins / GitLab / PG 口令，并把轮换后的值只放在本地 `.env`。
+> 历史提交里可能仍残留早期明文口令。仓库为私有，但建议轮换 PG 与 JWT 密钥。
 
 ## 🔗 相关仓库
 
@@ -555,15 +534,19 @@ ZebraDeployment               ← Docker Compose 基础设施
 
 | 仓库 | 角色 |
 |---|---|
-| [ZebraAdmin](https://gitlab.com/zebra-ops/zebra-admin) | 前端控制台 |
-| [ZebraGateway](https://gitlab.com/zebra-ops/zebra-gateway) | API 网关（鉴权 + 反向代理） |
-| [ZebraRBAC](https://gitlab.com/zebra-ops/zebra-rbac) | 身份与权限中心 |
-| [ZebraCICD](https://gitlab.com/zebra-ops/zebra-cicd) | 发布 / K8s 执行中枢 |
-| [ZebraRAG](https://gitlab.com/zebra-ops/zebra-rag) | 知识库与检索 |
-| [ZebraAgent](https://gitlab.com/zebra-ops/zebra-agent) | AI 层：MCP 工具面 + 小马助手 |
+| [zebra-admin](https://gitlab.com/zebra-ops/zebra-admin) | 前端控制台 |
+| [zebra-gateway](https://gitlab.com/zebra-ops/zebra-gateway) | 网关（鉴权 + 反代） |
+| [zebra-rbac](https://gitlab.com/zebra-ops/zebra-rbac) | 身份与权限中心（本仓库） |
+| [zebra-cicd](https://gitlab.com/zebra-ops/zebra-cicd) | 发布 / K8s 执行中枢 |
+| [zebra-rag](https://gitlab.com/zebra-ops/zebra-rag) | 知识库与检索 |
+| [zebra-agent](https://gitlab.com/zebra-ops/zebra-agent) | AI 层：MCP 工具面 + 小马助手 |
+| [zebra-alert](https://gitlab.com/zebra-ops/zebraalert) | 告警接入与响应 |
+| [zebra-job](https://gitlab.com/zebra-ops/zebrajob) | 调度与编排 |
+| [zebra-ops](https://gitlab.com/zebra-ops/zebraops) | 项目门面 + 一键演示栈 |
+| [zebra-web](https://gitlab.com/zebra-ops/zebraweb) | 官网 |
 
 ## 📚 文档
 
 - 设计系统与前端规范：`DESIGN.md`
-- 平台总览、AI Native 改造记录、运维手册：Notion「ZebraOps」空间
-- 本机落地笔记（含踩坑记录）：Obsidian vault `NumaStudio/300_Engineering/zebra-ops/`
+- 平台架构、AI Native 设计、运维手册、路线图：`ZebraAgent/docs/`（ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP）
+- 项目门面与一键演示栈：`../zebra-ops`

@@ -30,7 +30,7 @@
 - 🏢 **Organization Structure** — Multi-dimensional management (departments/positions/jobs), support user multi-organization membership
 - 🚀 **Async Architecture** — FastAPI + SQLAlchemy 2.0 AsyncSession, high-performance async I/O
 - 📋 **RESTful API** — Unified response format, auto-validation, Swagger/ReDoc documentation
-- 🔄 **Database Migration** — Complete Alembic migration chain (17 revisions), migrated from MySQL to PostgreSQL
+- 🔄 **Database Migration** — Complete Alembic migration chain (17 revisions)
 - 🛡️ **Gateway Integration** — Provides `/api/authorization` endpoint for ZebraGateway, returns complete permission data
 - 🗂️ **Resource-level scoping** — `role_repos` / `role_collections` bind roles to CI/CD projects and RAG collections; `user_grants` adds **allow-only** per-user exceptions (no deny rules, by design)
 - ⚙️ **Hot-reloadable policy** — password minimum length and access-token lifetime come from platform config (30 s TTL, falls back to code defaults)
@@ -48,7 +48,7 @@
 | **Web Framework**  | [FastAPI](https://fastapi.tiangolo.com/) 0.115 (async ASGI framework)                           |
 | **ORM**            | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession (async session)                    |
 | **Database Driver**| [psycopg2-binary](https://www.psycopg.org/) 2.9.10 (PostgreSQL driver)                          |
-| **Database**       | PostgreSQL 17 (`zebra_rbac` database, migrated from MySQL)                                       |
+| **Database**       | PostgreSQL 17 (`zebra_rbac` database)                                       |
 | **Data Validation**| [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                               |
 | **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (17-revision migration chain)                       |
 | **Authentication** | JWT (HS256 algorithm), [python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
@@ -187,7 +187,7 @@ ZebraRBAC is integrated with Nacos 3.x for centralized configuration and service
 
 ### Config Import
 
-Import `zebra-rbac.yaml` into Nacos before starting the service. See the Nacos deployment docs under ZebraDeployment for the import workflow.
+Import `zebra-rbac.yaml` into Nacos before starting the service.
 
 ---
 
@@ -492,10 +492,8 @@ ZebraGateway (Go + Gin)       ← API Gateway
     ├──► ZebraCICD (Go)           ← CI/CD Management
     │
     └──► Other backend services    ← Business services
-
-ZebraDeployment               ← Docker Compose Infrastructure
     ├── PostgreSQL 17          ← Data persistence
-    │   ├── zebra_rbac         ← Permission data (migrated from MySQL)
+    │   ├── zebra_rbac         ← Permission data
     │   └── zebra_gateway      ← Route config
     ├── GitLab CE 18.5
     ├── Jenkins 2.506
@@ -523,7 +521,7 @@ ZebraDeployment               ← Docker Compose Infrastructure
 
 - Requires **Python 3.12** or higher (virtual environment venv recommended)
 - Uses **PostgreSQL 17** database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
-- Database **migrated from MySQL to PostgreSQL**, connection string format: `postgresql+psycopg2://user:pass@host/db`
+- Connection string format: `postgresql+psycopg2://user:pass@host/db`
 - **`SECRET_KEY` must match ZebraGateway's `JWTSecret`**, otherwise the gateway cannot verify tokens
 - In production, update sensitive information in `.env` file (keys, database passwords, etc.) via environment variables
 - Works with frontend [ZebraAdmin](../ZebraAdmin), all requests proxied through [ZebraGateway](../ZebraGateway)
@@ -634,8 +632,8 @@ This repository contains **no real credentials**:
 | `ZEBRA_INTERNAL_TOKEN` | Lets the service read platform config (`/internal/settings/effective`); without it the defaults are used silently |
 | `NACOS_*` | Optional config centre / service registration |
 
-> Early commits may still contain plaintext passwords. The repository is private, but **rotating** the
-> Jenkins / GitLab / PostgreSQL credentials and keeping the new values only in your local `.env` is the
+> Early commits may still contain plaintext passwords. The repository is private, but rotating the
+> PostgreSQL and JWT credentials and keeping the new values only in your local `.env` is the
 > safer default.
 
 ---
@@ -646,15 +644,19 @@ The platform is split by repository, all hosted in the private ZebraOps GitLab g
 
 | Repository | Role |
 |---|---|
-| [ZebraAdmin](https://gitlab.com/zebra-ops/zebra-admin) | Frontend console |
-| [ZebraGateway](https://gitlab.com/zebra-ops/zebra-gateway) | API gateway (auth + reverse proxy) |
-| [ZebraRBAC](https://gitlab.com/zebra-ops/zebra-rbac) | Identity and permission centre |
-| [ZebraCICD](https://gitlab.com/zebra-ops/zebra-cicd) | Release / Kubernetes execution hub |
-| [ZebraRAG](https://gitlab.com/zebra-ops/zebra-rag) | Knowledge base and retrieval |
-| [ZebraAgent](https://gitlab.com/zebra-ops/zebra-agent) | AI layer: MCP tool surface + assistant |
+| [zebra-admin](https://gitlab.com/zebra-ops/zebra-admin) | Frontend console |
+| [zebra-gateway](https://gitlab.com/zebra-ops/zebra-gateway) | Gateway (auth + reverse proxy) |
+| [zebra-rbac](https://gitlab.com/zebra-ops/zebra-rbac) | Identity and permission centre (this repo) |
+| [zebra-cicd](https://gitlab.com/zebra-ops/zebra-cicd) | Release / Kubernetes execution hub |
+| [zebra-rag](https://gitlab.com/zebra-ops/zebra-rag) | Knowledge base and retrieval |
+| [zebra-agent](https://gitlab.com/zebra-ops/zebra-agent) | AI layer: MCP tool surface + assistant |
+| [zebra-alert](https://gitlab.com/zebra-ops/zebraalert) | Alert intake and response |
+| [zebra-job](https://gitlab.com/zebra-ops/zebrajob) | Scheduler and orchestration |
+| [zebra-ops](https://gitlab.com/zebra-ops/zebraops) | Project front door + one-command demo stack |
+| [zebra-web](https://gitlab.com/zebra-ops/zebraweb) | Marketing site |
 
 ## 📚 Documentation
 
 - Design system and frontend conventions: `DESIGN.md`
-- Platform overview, AI-native transformation log, runbooks: Notion "ZebraOps" space
-- Local deployment notes (including pitfalls): Obsidian vault `NumaStudio/300_Engineering/zebra-ops/`
+- Platform architecture, AI-native design, operations manual, roadmap: `ZebraAgent/docs/` (ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP)
+- Project front door and one-command demo stack: `../zebra-ops`
