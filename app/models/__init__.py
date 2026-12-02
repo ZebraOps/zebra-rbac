@@ -16,3 +16,4 @@ from app.models.user_organization import UserOrganization
 from app.models.job import Job
 from app.models.user_grant import UserGrant  # noqa: E402,F401
 from app.models.role_collection import RoleCollection  # noqa: E402,F401
+from app.models.favorite import UserFavorite  # noqa: E402,F401

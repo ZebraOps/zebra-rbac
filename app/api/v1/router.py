@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (login, users, groups, roles, functions, menus, components, authorization,
-                                  organizations, positions, user_organizations, jobs, route)
+                                  organizations, positions, user_organizations, jobs, route, favorites)
 
 api_router = APIRouter()
 api_router.include_router(login.router, prefix="/login", tags=["login"])
@@ -17,3 +17,4 @@ api_router.include_router(positions.router, prefix="/positions", tags=["position
 api_router.include_router(user_organizations.router, prefix="/user-organizations", tags=["user_organizations"])
 api_router.include_router(jobs.router, prefix="/jobs", tags=["jobs"])
 api_router.include_router(route.router, prefix="/route", tags=["route"])
+api_router.include_router(favorites.router, prefix="/favorites", tags=["favorites"])
