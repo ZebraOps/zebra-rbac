@@ -14,6 +14,10 @@ from app import models
 def menus(db):
     """造三条真实菜单：校验逻辑会去 menus 表里查 key 是否存在。"""
     rows = [
+        # 「首页」现在是 menus 表里的真实行（总览目录下的叶子），不再是前端独有
+        # 目录节点（path 为空）：可见但不是页面，不该被收藏
+        models.Menu(menu_key="overview", menu_name="总览", path=None, status="0", order_num=-1),
+        models.Menu(menu_key="home", menu_name="首页", path="/home", status="0", order_num=0),
         models.Menu(menu_key="alert", menu_name="告警中心", path="/alerts", status="0", order_num=1),
         models.Menu(menu_key="jobs", menu_name="任务调度", path="/jobs", status="0", order_num=2),
         models.Menu(menu_key="playbooks", menu_name="处置预案", path="/playbooks", status="0", order_num=3),
@@ -81,8 +85,15 @@ def test_delete_reorders_remainder(client, menus, member, auth_headers):
     assert [x["sort_order"] for x in rows] == [0, 1]
 
 
-def test_frontend_only_key_allowed(client, menus, member, auth_headers):
-    """「首页」只在超级管理员看的静态菜单树里存在，DB 的 menus 表没有这一行。"""
+def test_directory_key_rejected(client, menus, member, auth_headers):
+    """目录节点不能收藏：它没有 path，收藏后是一张点不动的卡。"""
+    r = client.put("/api/favorites", headers=auth_headers(member), json={"keys": ["overview"]})
+    assert r.status_code == 400
+    assert "overview" in r.text
+
+
+def test_home_key_allowed(client, menus, member, auth_headers):
+    """「首页」是 menus 表里的真实行（总览目录下），与前端静态树同形。"""
     h = auth_headers(member)
     r = client.put("/api/favorites", headers=h, json={"keys": ["home"]})
     assert r.status_code == 200, r.text

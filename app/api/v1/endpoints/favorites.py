@@ -35,14 +35,6 @@ def _rows(db: Session, user_id: int) -> List[models.UserFavorite]:
     )
 
 
-# 前端静态菜单树里有、menus 表里没有的 key。
-# 具体就一个：「总览」组下的「首页」。前端 staticMenus 是 总览 > 首页 两级，
-# 而 DB 里总览本身就是叶子（path=/home，path 有唯一约束，加不了第二个 /home）。
-# 超管看的是前端静态树（所以会收藏 home），普通用户看的是 DB 树（收藏 overview）；
-# 两种都得能存，否则超管收藏首页会被 400 拒掉。等菜单树对齐后再删这张表。
-FRONTEND_ONLY_KEYS = {"home"}
-
-
 def _validate_keys(db: Session, keys: List[str]) -> List[str]:
     """只接受菜单树里真实存在的 key。
 
@@ -51,9 +43,15 @@ def _validate_keys(db: Session, keys: List[str]) -> List[str]:
     """
     if not keys:
         return []
+    # 只认「能打开的页面」：目录节点（path 为空）也是 menus 表里的行，但收藏它
+    # 只会在收藏夹里生成一张点不动的卡 —— 和收藏一个不存在的 key 是同一个后果。
     known = {
-        k for (k,) in db.query(models.Menu.menu_key).filter(models.Menu.menu_key.in_(keys)).all()
-    } | {k for k in keys if k in FRONTEND_ONLY_KEYS}
+        k
+        for k, path in db.query(models.Menu.menu_key, models.Menu.path)
+        .filter(models.Menu.menu_key.in_(keys))
+        .all()
+        if path
+    }
     unknown = [k for k in keys if k not in known]
     if unknown:
         raise HTTPException(
