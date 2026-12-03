@@ -14,6 +14,11 @@ from app.models.user_grant import UserGrant
 
 router = APIRouter()
 
+# 新建账号默认挂「基础设施只读」：首页的「平台状态 / 我的发布」是公开视图，
+# 任何登录账号都该看得到；不给角色的账号连首页都只能看到「尚未授权任何模块」。
+# 显式传了 role_ids 就尊重调用方，不再兜这个默认。
+DEFAULT_ROLE_NAME = "基础设施只读"
+
 
 @router.get("", response_model=PageResponseModel[schemas.User])
 def read_users(
@@ -72,18 +77,25 @@ def create_user(
     """
     创建新用户
     """
-    user = crud.user.get_by_email(db, email=user_in.email)
-    if user:
-        raise HTTPException(
-            status_code=400,
-            detail="此邮箱已被注册",
-        )
+    # 邮箱是可选的：不填就别拿 None 去查重——库里已有 email IS NULL 的账号时，
+    # get_by_email(None) 会命中那一行，报「此邮箱已被注册」，导致第二个免邮箱账号建不出来。
+    if user_in.email:
+        user = crud.user.get_by_email(db, email=user_in.email)
+        if user:
+            raise HTTPException(
+                status_code=400,
+                detail="此邮箱已被注册",
+            )
     user = crud.user.get_by_username(db, username=user_in.username)
     if user:
         raise HTTPException(
             status_code=400,
             detail="此用户名已被使用",
         )
+    if not user_in.role_ids:
+        default_role = crud.role.get_by_name(db, name=DEFAULT_ROLE_NAME)
+        if default_role:
+            user_in.role_ids = [default_role.role_id]
     user = crud.user.create(db, obj_in=user_in)
     return Response(data=user, message="用户创建成功")
 
