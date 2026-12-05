@@ -24,17 +24,17 @@
 | [ZebraCICD](https://github.com/ZebraOps/zebra-cicd) | Applications, builds, releases, K8s clusters and hosts | 4123 |
 | [ZebraRAG](https://github.com/ZebraOps/zebra-rag) | Knowledge base, chunking, retrieval, evaluation | 4124 |
 | [ZebraAgent](https://github.com/ZebraOps/zebra-agent) | Agent, MCP tool surface, XiaoMa assistant | 4125 |
-| [ZebraAlert](https://github.com/ZebraOps/zebraalert) | Alert ingest, normalize, noise control, on-call, incidents | 4127 |
-| [ZebraJob](https://github.com/ZebraOps/zebrajob) | Scheduler kernel, multi-step orchestration, approvals, retries | 4128 |
+| [ZebraAlert](https://github.com/ZebraOps/zebra-alert) | Alert ingest, normalize, noise control, on-call, incidents | 4127 |
+| [ZebraJob](https://github.com/ZebraOps/zebra-job) | Scheduler kernel, multi-step orchestration, approvals, retries | 4128 |
 | [ZebraAdmin](https://github.com/ZebraOps/zebra-admin) | Web console (React, the only frontend) | 4120 |
-| [ZebraWeb](https://github.com/ZebraOps/zebraweb) | Website (static single page, bilingual) | 5173 |
+| [ZebraWeb](https://github.com/ZebraOps/zebra-web) | Website (static single page, bilingual) | 5173 |
 | [ZebraDemo](https://github.com/ZebraOps/zebraops) | Demo stack orchestration + project overview | 8080 |
 
 ## 📖 Project Introduction
 
 **Zebra-RBAC** is a versatile permission management microservice designed for multi-application scenarios. It provides comprehensive user, role, permission, and group management capabilities with flexible APIs, well-structured data models, and built-in JWT authentication mechanisms. Seamlessly integrate it into your Python/FastAPI projects.
 
-> Project Repository: [https://github.com/ZebraOps/ZebraRBAC](https://github.com/ZebraOps/ZebraRBAC)
+> Project Repository: [https://github.com/ZebraOps/zebra-rbac](https://github.com/ZebraOps/zebra-rbac)
 
 ---
 
@@ -103,7 +103,7 @@ calls must return 403.
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/ZebraOps/ZebraRBAC.git
+git clone https://github.com/ZebraOps/zebra-rbac.git
 cd ZebraRBAC
 ```
 
@@ -666,10 +666,10 @@ The platform is split by repository, all hosted in the private ZebraOps GitLab g
 | [zebra-cicd](https://github.com/ZebraOps/zebra-cicd) | Release / Kubernetes execution hub |
 | [zebra-rag](https://github.com/ZebraOps/zebra-rag) | Knowledge base and retrieval |
 | [zebra-agent](https://github.com/ZebraOps/zebra-agent) | AI layer: MCP tool surface + assistant |
-| [zebra-alert](https://github.com/ZebraOps/zebraalert) | Alert intake and response |
-| [zebra-job](https://github.com/ZebraOps/zebrajob) | Scheduler and orchestration |
+| [zebra-alert](https://github.com/ZebraOps/zebra-alert) | Alert intake and response |
+| [zebra-job](https://github.com/ZebraOps/zebra-job) | Scheduler and orchestration |
 | [zebra-ops](https://github.com/ZebraOps/zebraops) | Project front door + one-command demo stack |
-| [zebra-web](https://github.com/ZebraOps/zebraweb) | Marketing site |
+| [zebra-web](https://github.com/ZebraOps/zebra-web) | Marketing site |
 
 ## 📚 Documentation
 
