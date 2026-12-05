@@ -58,6 +58,21 @@ def test_create_user_with_explicit_roles_keeps_them(client, db, admin_headers, r
     assert [link.role_id for link in links] == [other.role_id]
 
 
+def test_create_user_with_empty_roles_stays_roleless(client, db, admin_headers, readonly_role):
+    """显式传 `role_ids: []` = 真的不要角色，不能兜底成「基础设施只读」。
+
+    省略 role_ids 和传空数组是两种意图：前者「按默认来」，后者「就要一个没有任何
+    角色的账号」。之前 `if not role_ids` 把两者混为一谈，导致权限冒烟测试里的
+    「无角色用户」实际带着只读角色，矩阵最后一行全部失真、push 闸门长期红。
+    """
+    resp = client.post(USERS, json=_payload(role_ids=[]), headers=admin_headers)
+
+    assert resp.status_code == 200, resp.text
+    user = db.query(models.User).filter(models.User.username == "newbie").first()
+    links = db.query(models.UserRole).filter(models.UserRole.user_id == user.user_id).all()
+    assert links == []
+
+
 def test_create_two_users_without_email(client, db, admin_headers):
     """第二个免邮箱账号建不出来是历史 bug：get_by_email(None) 命中了前一行。"""
     old = models.User(

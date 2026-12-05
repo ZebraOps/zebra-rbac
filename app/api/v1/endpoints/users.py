@@ -16,7 +16,9 @@ router = APIRouter()
 
 # 新建账号默认挂「基础设施只读」：首页的「平台状态 / 我的发布」是公开视图，
 # 任何登录账号都该看得到；不给角色的账号连首页都只能看到「尚未授权任何模块」。
-# 显式传了 role_ids 就尊重调用方，不再兜这个默认。
+# 但「省略 role_ids」和「显式传空数组」是两件事：前者走默认，后者表示调用方
+# 明确要建一个没有任何角色的账号（权限冒烟测试、待分配账号都靠它）——
+# 之前用 `if not role_ids` 把空数组也当成省略，结果是「无角色用户」根本造不出来。
 DEFAULT_ROLE_NAME = "基础设施只读"
 
 
@@ -92,7 +94,7 @@ def create_user(
             status_code=400,
             detail="此用户名已被使用",
         )
-    if not user_in.role_ids:
+    if user_in.role_ids is None:
         default_role = crud.role.get_by_name(db, name=DEFAULT_ROLE_NAME)
         if default_role:
             user_in.role_ids = [default_role.role_id]
