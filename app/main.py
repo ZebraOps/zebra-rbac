@@ -181,6 +181,11 @@ async def invalidate_auth_cache_after_write(request: Request, call_next):
     return response
 
 
+# Prometheus 指标（/metrics，仅本机 127.0.0.1 可达；放最外层，统计所有请求）
+from app.metrics import setup_metrics  # noqa: E402
+
+setup_metrics(app, "zebra-rbac")
+
 # 添加路由
 app.include_router(api_router, prefix="/api")
 
