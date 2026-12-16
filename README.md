@@ -486,6 +486,17 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 ---
 
+## 📈 可观测性（Prometheus 指标）
+
+`GET /metrics` 暴露 Prometheus 文本格式指标。只绑 `127.0.0.1`，由内网监控栈
+（VictoriaMetrics）抓取，**故意不加鉴权**——但要保证别把端口暴露出去。
+
+- `zebra_http_requests_total{service,method,route,status}` —— `route` 是**路由模板**
+  （`/api/users/{id}`），未匹配记 `__unmatched__`；带 ID 的真实路径绝不能当标签（基数爆炸）
+- `zebra_http_request_duration_seconds{service,method,route}` —— Histogram
+
+> `/metrics` 与授权接口本身都不经网关白名单暴露给外部，只有监控栈在本机抓。
+
 ## 🤝 贡献指南
 
 欢迎任何形式的贡献！如果你有建议或发现 bug，请提交 Issue。  
