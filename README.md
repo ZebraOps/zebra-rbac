@@ -4,7 +4,7 @@
   <br/><br/>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLAlchemy-2.0-CC2927?logo=sqlalchemy&logoColor=white" />
   <img src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/License-Apache%202.0-blue" />
@@ -12,21 +12,22 @@
 
 ---
 
-<!-- zebra-platform-map: 各仓库同一份，改一处要跟着改其余 9 个 -->
-> **ZebraOps 平台的一个服务。** 官网 <https://zops.org.cn> · 系统文档 <https://zops.org.cn/docs> · 一条命令起全套演示见 [ZebraDemo](https://github.com/ZebraOps/zebraops)
+<!-- zebra-platform-map: 各仓库同一份，改一处要跟着改其余 10 个 -->
+> **ZebraOps 平台仓库导航（11 个公开仓，Apache-2.0）。** 官网 <https://zops.org.cn> · 系统文档 <https://zops.org.cn/docs> · 一条命令起全套演示见 [zebraops](https://github.com/ZebraOps/zebraops)（源仓 [ZebraDemo](https://github.com/ZebraOps/zebra-demo)）
 
-| 服务 | 职责 | 端口 |
+| 仓库 / 服务 | 职责 | 端口 |
 | --- | --- | --- |
 | [ZebraGateway](https://github.com/ZebraOps/zebra-gateway) | 唯一入口：JWT 认证、动态路由、白名单、访问日志 | 4121 |
 | [**ZebraRBAC**](https://github.com/ZebraOps/zebra-rbac) | 用户 / 部门 / 角色 / 权限点 / 菜单树 | 4122 |
 | [ZebraCICD](https://github.com/ZebraOps/zebra-cicd) | 应用、构建、发布、K8s 集群与主机 | 4123 |
 | [ZebraRAG](https://github.com/ZebraOps/zebra-rag) | 知识库、切片、检索、评测 | 4124 |
-| [ZebraAgent](https://github.com/ZebraOps/zebra-agent) | 智能体、MCP 工具面、小马助手 | 4125 |
+| [ZebraAgent](https://github.com/ZebraOps/zebra-agent) | 智能体控制面、MCP 工具面、小马助手 | 4125 / 4126 |
 | [ZebraAlert](https://github.com/ZebraOps/zebra-alert) | 告警接入、归一、降噪、值班、事件 | 4127 |
 | [ZebraJob](https://github.com/ZebraOps/zebra-job) | 调度内核、多步编排、审批、重试 | 4128 |
-| [ZebraAdmin](https://github.com/ZebraOps/zebra-admin) | 控制台（React，唯一前端） | 4120 |
-| [ZebraWeb](https://github.com/ZebraOps/zebra-web) | 官网（静态单页，双语） | 5173 |
-| [ZebraDemo](https://github.com/ZebraOps/zebraops) | 演示栈编排 + 项目总览 | 8080 |
+| [ZebraAdmin](https://github.com/ZebraOps/zebra-admin) | 管理控制台（React，唯一前端） | 4120 |
+| [ZebraWeb](https://github.com/ZebraOps/zebra-web) | 对外官网与系统文档（静态多页，双语） | — |
+| [ZebraDemo](https://github.com/ZebraOps/zebra-demo) | 一键演示栈源仓（13 容器编排、种子、验收） | 8080 (demo) |
+| [zebraops](https://github.com/ZebraOps/zebraops) | 项目门面、架构与运维总文档、同步演示栈 | — |
 
 ## 📖 项目简介
 
@@ -59,7 +60,7 @@
 | **Web 框架**   | [FastAPI](https://fastapi.tiangolo.com/) 0.115（异步 ASGI 框架）                               |
 | **ORM**        | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession（异步会话）                       |
 | **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 驱动）                          |
-| **数据库**     | PostgreSQL 17（`zebra_rbac` 库）                                              |
+| **数据库**     | PostgreSQL 16（`zebra_rbac` 库）                                                                |
 | **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                              |
 | **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（17 步迁移链）                                 |
 | **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
@@ -71,7 +72,7 @@
 
 ## 🧭 在 ZebraOps 中的位置
 
-平台有 6 个服务，如果每个都自己实现权限，就会出现「A 系统能删、B 系统不能删」的不一致。ZebraRBAC 把权限收敛成三层：
+平台有 **8 个平台服务**（控制台 + 网关 + 6 个后端服务），如果每个后端都自己实现权限，就会出现「A 系统能删、B 系统不能删」的不一致。ZebraRBAC 把权限收敛成三层：
 
 ```
 用户 ──< 组 >── 角色 ──< 权限点(Function) ──< 菜单/组件
@@ -311,7 +312,7 @@ ZebraRBAC/
 
 | 配置项 | 默认 | 生效位置 |
 |---|---|---|
-| `rbac.password.min_length` | 6 | `PUT /rbac/users/me/password` 改密码校验 |
+| `rbac.password.min_length` | 6 | `POST /rbac/users/me/password`（服务内 `POST /api/users/me/password`）改密码校验 |
 | `rbac.access_token_expire_minutes` | 11520（8 天） | 登录签发 token 的过期时间 |
 
 读取实现 `app/core/platform_config.py`：30s TTL 缓存，读不到就回落默认值，不阻塞登录/改密。
@@ -435,9 +436,10 @@ ZebraGateway (Go + Gin)       ← API 网关
     ├──► ZebraCICD (Go)           ← CI/CD 管理
     │
     └──► 其他后端服务               ← 业务服务
-    ├── PostgreSQL 17          ← 数据持久化
+    ├── PostgreSQL 16          ← 数据持久化（6 个业务库）
     │   ├── zebra_rbac         ← 权限数据
-    │   └── zebra_gateway      ← 路由配置
+    │   ├── zebra_gateway      ← 路由配置
+    │   └── zebra_{cicd,rag,alert,job}
     ├── GitLab CE 18.5
     ├── Jenkins 2.506
     └── Harbor 2.13
@@ -463,7 +465,7 @@ ZebraGateway (Go + Gin)       ← API 网关
 ## 📌 注意事项
 
 - 需要 **Python 3.12** 及以上版本（推荐使用虚拟环境 venv）
-- 使用 **PostgreSQL 17** 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
+- 使用 **PostgreSQL 16** 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
 - 连接字符串格式：`postgresql+psycopg2://user:pass@host/db`
 - **`SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致**，否则网关无法验证 Token
 - 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等），通过环境变量注入
@@ -482,7 +484,7 @@ ZebraGateway (Go + Gin)       ← API 网关
 - [ ] 完善单元测试覆盖率
 - [ ] 性能优化与缓存机制
 - [ ] 集成 CI/CD 流程
-- [ ] 提供英文文档
+- [x] 提供英文文档（`README.en.md`）
 
 ---
 
@@ -526,9 +528,6 @@ ZebraGateway (Go + Gin)       ← API 网关
 ## 🧪 测试与质量现状
 
 **107 个测试函数**（`pytest tests -q`，建独立 `zebra_rbac_test` 库），覆盖用户/角色/菜单/功能点/组件/组织/岗位 CRUD、JWT 签发与验签、权限路由树构建、数据范围等。另有三条线守护：① `agent_api/provision_agent_user.py` 负向权限校验（未授权返回 403 而非 200）；② 网关鉴权链路联调；③ 每日自检的权限矩阵（每个接口的功能点权限断言）。
-3. 小马端到端演练：读 → 写 → 审批 → 执行 → 回滚。
-
-补 pytest 是下一步 P1 项。
 
 ## ⚠️ 已知限制
 
@@ -551,16 +550,17 @@ ZebraGateway (Go + Gin)       ← API 网关
 | 变量 | 用途 |
 |---|---|
 | `SECRET_KEY` | JWT 签名密钥（RBAC 是签发方，Gateway / RAG 等验签方需与之一致） |
-| `ZEBRA_APP_DATABASEURL` | PostgreSQL 连接（`zebra_rbac` 库） |
-
-> 历史提交里可能仍残留早期明文口令。仓库为私有，但建议轮换 PG 与 JWT 密钥。
+| `PG_SERVER` / `PG_USER` / `PG_PASSWORD` / `PG_DB` | PostgreSQL 16 连接（`zebra_rbac` 库） |
+| `ZEBRA_INTERNAL_TOKEN` | 向控制面拉取 `platform_config` 热配置的内部令牌 |
 
 ## 🔗 相关仓库
 
-平台按仓库拆分，均托管在私有 GitLab（ZebraOps 组）：
+全平台共 11 个公开仓库，以 Apache-2.0 协议托管在 GitHub [`ZebraOps`](https://github.com/ZebraOps) 组织：
 
 | 仓库 | 角色 |
 |---|---|
+| [zebraops](https://github.com/ZebraOps/zebraops) | 项目门面 + 平台总文档 + 同步演示栈 |
+| [zebra-demo](https://github.com/ZebraOps/zebra-demo) | 一键演示栈源仓（13 容器编排 / 种子 / 13 段验收） |
 | [zebra-admin](https://github.com/ZebraOps/zebra-admin) | 前端控制台 |
 | [zebra-gateway](https://github.com/ZebraOps/zebra-gateway) | 网关（鉴权 + 反代） |
 | [zebra-rbac](https://github.com/ZebraOps/zebra-rbac) | 身份与权限中心（本仓库） |
@@ -569,11 +569,9 @@ ZebraGateway (Go + Gin)       ← API 网关
 | [zebra-agent](https://github.com/ZebraOps/zebra-agent) | AI 层：MCP 工具面 + 小马助手 |
 | [zebra-alert](https://github.com/ZebraOps/zebra-alert) | 告警接入与响应 |
 | [zebra-job](https://github.com/ZebraOps/zebra-job) | 调度与编排 |
-| [zebra-ops](https://github.com/ZebraOps/zebraops) | 项目门面 + 一键演示栈 |
-| [zebra-web](https://github.com/ZebraOps/zebra-web) | 官网 |
+| [zebra-web](https://github.com/ZebraOps/zebra-web) | 对外官网与系统文档 |
 
 ## 📚 文档
 
-- 设计系统与前端规范：`DESIGN.md`
 - 平台架构、AI Native 设计、运维手册、路线图：`ZebraAgent/docs/`（ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP）
-- 项目门面与一键演示栈：`../zebra-ops`
+- 项目门面与一键演示栈：`../zebraops`

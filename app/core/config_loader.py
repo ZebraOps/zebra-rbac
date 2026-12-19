@@ -119,7 +119,7 @@ class ConfigLoader:
             "host": self.get_config(
                 "database.host",
                 "PG_SERVER",
-                "192.168.192.87:5432"
+                "localhost:5432"
             ),
             "user": self.get_config(
                 "database.user",

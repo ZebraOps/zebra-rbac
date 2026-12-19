@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     """
     
     # Nacos 配置（可选，用于集成配置中心）
-    NACOS_SERVER_ADDR: Optional[str] = None  # 如 "192.168.192.87:8848"
+    NACOS_SERVER_ADDR: Optional[str] = None  # 如 "localhost:8848"
     NACOS_NAMESPACE: str = ""  # 如 "zebra-dev"
     NACOS_USERNAME: str = "nacos"
     NACOS_PASSWORD: str = "nacos"
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
         raise ValueError(v)
 
     # 数据库
-    PG_SERVER: str = "192.168.192.87:5432"  # 添加默认值，防止初始化失败
+    PG_SERVER: str = "localhost:5432"  # 添加默认值，防止初始化失败
     PG_USER: str = "postgres"
     PG_PASSWORD: str = "postgres123"
     PG_DB: str = "zebra_rbac"
