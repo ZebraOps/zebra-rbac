@@ -43,16 +43,15 @@
 
 - 🎯 **Three-Level Permission Model** — Menu permissions (page visibility) + Function permissions (API endpoints) + Component permissions (buttons/elements)
 - 🔐 **JWT Authentication** — HS256 algorithm, automatic token generation & validation, seamless integration with ZebraGateway
-- 🌳 **Tree-structured Menus** — Support unlimited nested menu hierarchy, auto-generate frontend dynamic routes
+- 🌳 **Tree-structured Menus & Favorites** — Unlimited nested menu hierarchy, frontend dynamic route generation, and per-user menu shortcuts (`/api/favorites`)
 - 🏢 **Organization Structure** — Multi-dimensional management (departments/positions/jobs), support user multi-organization membership
-- 🚀 **Async Architecture** — FastAPI + SQLAlchemy 2.0 AsyncSession, high-performance async I/O
-- 📋 **RESTful API** — Unified response format, auto-validation, Swagger/ReDoc documentation
-- 🔄 **Database Migration** — Complete Alembic migration chain (17 revisions)
-- 🛡️ **Gateway Integration** — Provides `/api/authorization` endpoint for ZebraGateway, returns complete permission data
+- 🚀 **ASGI Web + Sync SQLAlchemy 2.0** — FastAPI (ASGI) paired with SQLAlchemy 2.0 synchronous `Session` (`sessionmaker` + `psycopg2-binary`)
+- 📋 **RESTful API** — Unified `{code, message, data}` response envelope, auto-validation, Swagger/ReDoc documentation
+- 🔄 **Auto Schema Init & Migrations** — FastAPI `lifespan` (or `init_db.py`) creates all ORM tables automatically, alongside an 18-revision Alembic migration history
+- 🛡️ **Gateway Integration & Cache Purge** — Serves `/api/authorization` for ZebraGateway and automatically triggers `POST /__internal/purge-auth-cache` after permission writes
 - 🗂️ **Resource-level scoping** — `role_repos` / `role_collections` bind roles to CI/CD projects and RAG collections; `user_grants` adds **allow-only** per-user exceptions (no deny rules, by design)
 - ⚙️ **Hot-reloadable policy** — password minimum length and access-token lifetime come from platform config (30 s TTL, falls back to code defaults)
-- 📊 **Initialization Scripts** — Auto-create tables, admin user, and default permission data
-- 🧪 **Test suite** — 107 pytest cases (auth, users, roles, organizations, regression packs) against a hard-locked `zebra_rbac_test` database
+- 🧪 **Test suite** — 122 pytest cases across 8 test files against a hard-locked `zebra_rbac_test` database
 - ⚡ **High Extensibility** — Modular design (CRUD/Schemas/Models separation), easy for secondary development
 
 ---
@@ -61,17 +60,17 @@
 
 | Category           | Technology / Version                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------ |
-| **Language**       | Python 3.12                                                                                      |
-| **Web Framework**  | [FastAPI](https://fastapi.tiangolo.com/) 0.115 (async ASGI framework)                           |
-| **ORM**            | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession (async session)                    |
-| **Database Driver**| [psycopg2-binary](https://www.psycopg.org/) 2.9.10 (PostgreSQL driver)                          |
+| **Language**       | Python 3.11–3.12 (`pyproject.toml` requires `>=3.11,<3.13`)                                      |
+| **Web Framework**  | [FastAPI](https://fastapi.tiangolo.com/) 0.115 (ASGI framework)                                  |
+| **ORM**            | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 (synchronous `Session` / `sessionmaker`)           |
+| **Database Driver**| [psycopg2-binary](https://www.psycopg.org/) 2.9.10 (PostgreSQL synchronous driver)               |
 | **Database**       | PostgreSQL 16 (`zebra_rbac` database)                                                            |
-| **Data Validation**| [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                               |
-| **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (17-revision migration chain)                       |
+| **Data Validation**| [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.8                                |
+| **DB Migration**   | [Alembic](https://alembic.sqlalchemy.org/) 1.15 (18-revision migration chain)                    |
 | **Authentication** | JWT (HS256 algorithm), [python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
-| **ASGI Server**    | [Uvicorn](https://www.uvicorn.org/) 0.34 (production: Gunicorn + Uvicorn workers recommended)   |
-| **Config Center**  | Nacos 3.x (`nacos-sdk-python` 3.2.0 + YAML-based config loading)                                |
-| **Dependency Mgmt**| pip + requirements.txt (virtual environment recommended)                                         |
+| **ASGI Server**    | [Uvicorn](https://www.uvicorn.org/) 0.34 (production: Gunicorn + Uvicorn workers recommended)    |
+| **Config Center**  | Nacos 3.x (optional, disabled by default; `nacos-sdk-python` 3.2.0 + YAML config loading)        |
+| **Dependency Mgmt**| pip + requirements.txt / `pyproject.toml` (virtual environment recommended)                      |
 
 ---
 
@@ -105,12 +104,12 @@ calls must return 403.
 
 ```bash
 git clone https://github.com/ZebraOps/zebra-rbac.git
-cd ZebraRBAC
+cd zebra-rbac
 ```
 
 ### 2. Install Dependencies
 
-We recommend creating a virtual environment (optional)
+Create a virtual environment (Python 3.11–3.12 recommended):
 
 ```bash
 python -m venv venv
@@ -123,88 +122,67 @@ pip install -r requirements.txt
 
 ### 3. Environment Configuration
 
-Create a `.env` file in the project root:
-
-```env
-PG_SERVER=localhost:5432
-PG_USER=postgres
-PG_PASSWORD=your_password
-PG_DB=zebra_rbac
-SECRET_KEY=dev-only-change-me=
-
-# Optional: Nacos config center / service registration
-NACOS_SERVER_ADDR=localhost:8848
-NACOS_NAMESPACE=
-NACOS_USERNAME=nacos
-NACOS_PASSWORD=nacos
-```
-
-> `SECRET_KEY` must match ZebraGateway's JWT secret.
->
-> Leaving `NACOS_NAMESPACE` empty uses the default `public` namespace.
->
-> In the local compose stack PostgreSQL is published on **15432**, not 5432 (`deploy/local/stack.env`).
-> The test suite reads `deploy/.env` first, then `deploy/local/stack.env`, so it picks up the real port —
-> the default `5432` only applies when neither file is present.
-
-### 4. Initialize Database
+Copy `.env.example` to `.env` and fill in your PostgreSQL credentials (pre-create an empty `zebra_rbac` database):
 
 ```bash
-alembic upgrade head
-python init_db.py
-python create_admin.py
-python create_initial_data.py
+cp .env.example .env
 ```
+
+```env
+PG_SERVER=127.0.0.1:5432
+PG_USER=zebra
+PG_PASSWORD=CHANGE_ME
+PG_DB=zebra_rbac
+SECRET_KEY=change-me-in-production
+
+# Optional: Gateway cache invalidation & platform hot-config
+# ZEBRA_GATEWAY_URL=http://127.0.0.1:4121
+# ZEBRA_INTERNAL_TOKEN=your_shared_internal_token
+
+# Optional: Nacos config center / service registration (disabled by default)
+# NACOS_SERVER_ADDR=localhost:8848
+# NACOS_NAMESPACE=
+# NACOS_USERNAME=nacos
+# NACOS_PASSWORD=nacos
+```
+
+> `SECRET_KEY` must match [ZebraGateway](https://github.com/ZebraOps/zebra-gateway)'s `ZEBRA_GW_APP_JWTSECRET`.
+
+### 4. Database & Admin Initialization
+
+**On a fresh PostgreSQL database, do NOT run `alembic upgrade head` or legacy `create_initial_data.py`** (`alembic.ini` carries historical migration settings and is not needed to bootstrap a clean schema):
+
+- Starting `uvicorn app.main:app` automatically runs `init_system()` inside FastAPI's `lifespan`, which calls `Base.metadata.create_all` to create all ORM tables and seed baseline records (or run `python init_db.py` beforehand to create the tables explicitly).
+- **Default `admin` password warning**: on first startup, if no `admin` user exists yet, `init_system()` (`app/core/init_handler.py`) creates a fallback `admin` superuser with initial password **`admin`**. In any non-dev environment, either:
+  1. Run `python init_db.py && python create_admin.py` **before** first startup to set a strong interactive password, **or**
+  2. Run `python scripts/reset_password.py admin` **immediately after** first startup to replace the fallback password.
 
 ### 5. Start the Service
 
-Recommended: use the bundled startup script.
+For standalone local runs (Nacos disabled by default):
 
 ```bash
-./start.sh
+uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
 ```
 
-The script will automatically:
-
-- Prefer the project virtual environment at `venv/bin/python`
-- Inject Nacos connection variables
-- Start Uvicorn on `127.0.0.1:4122`
-
-If you want to start it manually:
-
-```bash
-export NACOS_SERVER_ADDR=localhost:8848
-export NACOS_NAMESPACE=
-export NACOS_USERNAME=nacos
-export NACOS_PASSWORD=nacos
-
-venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
-```
-
-> If `zebra-rbac.yaml` has not been imported into Nacos yet, the service still starts and falls back to `.env` values and built-in defaults.
+If you run a local Nacos server, you can use `./start.sh` (which prefers `venv/bin/python`, exports `NACOS_SERVER_ADDR=localhost:8848`, and starts Uvicorn on `127.0.0.1:4122`; if Nacos is unreachable or `zebra-rbac.yaml` is absent, the service falls back to `.env` and built-in defaults).
 
 ---
 
-## 🔧 Nacos Integration
+## 🔧 Nacos Integration (Optional, Disabled by Default)
 
-ZebraRBAC is integrated with Nacos 3.x for centralized configuration and service registration/discovery.
+ZebraRBAC optionally integrates with Nacos 3.x for centralized configuration and service registration. When `NACOS_SERVER_ADDR` is unset, Nacos is skipped completely.
 
-### Current Behavior
+### Behavior When Enabled
 
-- Loads `zebra-rbac.yaml` from Nacos
-- Registers the `zebra-rbac` service on startup
-- Deregisters the instance on shutdown
-- Falls back to environment variables and defaults when Nacos is unavailable or config is missing
+- Attempts to load `zebra-rbac.yaml` from Nacos (falls back cleanly to environment variables and `.env` if Nacos is unavailable or the data ID does not exist — pre-importing `zebra-rbac.yaml` is optional)
+- Registers ephemeral instance `zebra-rbac` on startup and deregisters on shutdown
 
-### Nacos Endpoints
+### Default Nacos Endpoints (when `NACOS_SERVER_ADDR` or `./start.sh` is used)
 
 - Console: `http://localhost:8080`
-- Service connection address: `localhost:8848`
+- Service connection address: `localhost:8848` (empty `NACOS_NAMESPACE` uses `public`)
 - Default credentials: `nacos / nacos`
-
-### Config Import
-
-Import `zebra-rbac.yaml` into Nacos before starting the service.
 
 ---
 
@@ -232,80 +210,80 @@ this endpoint today).
 ## 🌳 Directory Structure
 
 ```
-ZebraRBAC/
+zebra-rbac/
 ├── app/
-│   ├── main.py                   # FastAPI entry (lifespan, CORS, route mounting)
+│   ├── main.py                   # FastAPI entry (lifespan auto-init, gateway cache-purge middleware, /health)
+│   ├── metrics.py                # Prometheus middleware & GET /metrics endpoint
 │   ├── api/                      # API route definitions
-│   │   ├── dependencies.py       # Dependency injection (JWT auth, current user)
+│   │   ├── dependencies.py       # Dependency injection (JWT auth, current active user)
 │   │   └── v1/
-│   │       ├── router.py         # Route registration (aggregate all endpoints)
+│   │       ├── router.py         # Route registration (aggregates all v1 endpoints)
 │   │       └── endpoints/        # Module API endpoints
-│   │           ├── login.py             # Login / Token refresh
-│   │           ├── users.py             # User CRUD
-│   │           ├── roles.py             # Role CRUD
+│   │           ├── login.py             # Login / Token refresh / Swagger token
+│   │           ├── users.py             # User CRUD, roles/job lookup, self password/avatar, user grants
+│   │           ├── roles.py             # Role CRUD, menu/function/component/repo/collection bindings
 │   │           ├── menus.py             # Menu CRUD (tree hierarchy)
 │   │           ├── functions.py         # Function permissions CRUD (Method + URI)
 │   │           ├── components.py        # Component permissions CRUD (buttons/elements)
+│   │           ├── favorites.py         # Per-user menu shortcuts (/api/favorites)
 │   │           ├── groups.py            # User group CRUD
-│   │           ├── organizations.py     # Organization CRUD (departments)
+│   │           ├── organizations.py     # Organization CRUD (department tree)
 │   │           ├── positions.py         # Position CRUD
 │   │           ├── jobs.py              # Job CRUD
 │   │           ├── user_organizations.py# User-organization relation
-│   │           ├── authorization.py     # ⚡ Gateway auth endpoint (returns full permissions)
+│   │           ├── authorization.py     # ⚡ Gateway auth endpoint (returns full permissions & scopes)
 │   │           └── route.py             # ⚡ Frontend dynamic routes endpoint (menu tree)
-│   ├── core/                     # Core configuration
-│   │   ├── config.py             # pydantic-settings config (.env auto-read)
-│   │   ├── security.py           # JWT encrypt/decrypt, password hash
-│   │   ├── dependencies.py       # FastAPI dependency injection (DB session)
-│   │   └── init_handler.py       # System initialization (create tables, default data)
-│   ├── crud/                     # Data access layer (CRUD operations)
-│   │   ├── base.py               # Base CRUD class (generic)
-│   │   ├── user.py / role.py / menu.py / function.py / component.py
-│   │   ├── organization.py / position.py / job.py / group.py
-│   │   └── user_organization.py
+│   ├── core/                     # Core configuration & infrastructure
+│   │   ├── authcache.py          # Async POST /__internal/purge-auth-cache notifier on RBAC writes
+│   │   ├── config.py             # pydantic-settings config (env / .env / optional Nacos)
+│   │   ├── config_loader.py      # Nacos YAML config loader
+│   │   ├── dependencies.py       # FastAPI dependency helpers
+│   │   ├── init_handler.py       # System initialization (create tables, fallback admin & seed data)
+│   │   ├── nacos_client.py       # Nacos SDK client wrapper
+│   │   ├── pagination.py         # Pagination helpers
+│   │   ├── platform_config.py    # Hot-reloaded platform settings client (30 s TTL, fallback defaults)
+│   │   └── security.py           # JWT encode/decode, bcrypt password hashing
+│   ├── crud/                     # Data access layer (synchronous Session CRUD)
 │   ├── db/                       # Database configuration
-│   │   ├── session.py            # AsyncSession factory (async_sessionmaker)
-│   │   └── init_db.py            # Database initialization (import all models)
+│   │   ├── session.py            # SQLAlchemy 2.0 synchronous Engine & SessionLocal (sessionmaker)
+│   │   └── init_db.py            # Imports app.models and runs Base.metadata.create_all
 │   ├── middleware/               # Middleware
 │   │   └── request_timer.py      # Request duration logging
-│   ├── models/                   # SQLAlchemy ORM models
-│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   ├── models/                   # SQLAlchemy ORM models (19 tables)
+│   │   ├── user.py / role.py / menu.py / function.py / component.py / favorite.py
 │   │   ├── organization.py / position.py / job.py / group.py
-│   │   ├── user_role.py          # Many-to-many relation table
-│   │   ├── role_menu.py          # Role-menu permission
-│   │   ├── role_function.py      # Role-function permission
-│   │   ├── role_component.py     # Role-component permission
-│   │   ├── role_repo.py          # Role-project (resource scope)
+│   │   ├── user_role.py / role_menu.py / role_function.py / role_component.py
+│   │   ├── role_repo.py          # Role-project (CICD resource scope)
 │   │   ├── role_collection.py    # Role-RAG collection scope
 │   │   ├── user_grant.py         # Per-user allow-only grants
 │   │   ├── user_organization.py  # User-organization relation
 │   │   └── user_job.py           # User-job relation
-│   ├── schemas/                  # Pydantic request/response schemas
-│   │   ├── response.py           # Unified response format
-│   │   ├── token.py              # JWT Token schema
-│   │   └── [modules].py          # Request/response data models
+│   ├── schemas/                  # Pydantic v2 request/response schemas (incl. ResponseModel)
 │   └── utils/                    # Utility functions
-├── migrations/                   # Alembic database migrations
+├── docs/                         # Repo reference docs (configuration.md / errors.md / schema.md)
+├── migrations/                   # Alembic database migrations (18-revision chain)
 │   ├── env.py                    # Alembic environment config
-│   └── versions/                 # Migration version files (17-revision chain)
-│       ├── a0d862cc3361_init.py  # Initialize table structure
+│   └── versions/                 # Migration version files
+│       ├── a0d862cc3361_init.py
 │       ├── 230963af0176_function_add_uri.py
 │       ├── 49fc84cf0e3e_function_model_change.py
-│       ├── a601bfea69c7_remove_menu_group_relation.py
+│       ├── a601bfea69c7_菜单移除group关联关系.py
 │       └── ...
-├── alembic.ini                   # Alembic configuration file
-├── conftest.py                   # pytest bootstrap (env before app import, test DB lock)
+├── scripts/
+│   ├── fix_readonly_role.py      # Read-only role repair utility
+│   └── reset_password.py         # Interactive password reset & account re-enable CLI
+├── tests/                        # pytest suite (8 test files / 122 tests)
+├── conftest.py                   # pytest bootstrap (env before app import, zebra_rbac_test hard lock)
+├── pyproject.toml                # Project metadata & Python constraint (>=3.11,<3.13)
 ├── pytest.ini                    # pytest settings (testpaths, pythonpath)
-├── tests/                        # pytest suite (auth / users / roles / orgs / regressions)
 ├── requirements.txt              # Python dependencies
-├── .env                          # Environment variables (create manually, not in git)
-├── init_db.py                    # Database initialization script (create tables + default data)
-├── create_admin.py               # Create admin account (password prompted at runtime)
-├── create_initial_data.py        # Import initial permission data
-├── LICENSE                       # Apache License 2.0
-├── NOTICE                        # Attribution notice
-├── README.md                     # Project documentation (Chinese)
-└── README.en.md                  # Project documentation (English)
+├── .env.example                  # Environment variable template (copy to .env)
+├── start.sh                      # Startup script exporting Nacos defaults
+├── init_db.py                    # Standalone table-creation script
+├── create_admin.py               # Interactive admin creation script (run before first startup)
+├── create_initial_data.py        # Legacy seed script (superseded by lifespan init_system)
+├── LICENSE / NOTICE              # Apache License 2.0 & attribution notice
+└── README.md / README.en.md      # Bilingual project documentation
 ```
 
 ---
@@ -375,7 +353,7 @@ never blocks login or password change. Without `ZEBRA_INTERNAL_TOKEN` it silentl
 
 ## 🛡️ Gateway Integration
 
-ZebraRBAC provides two key endpoints for [ZebraGateway](../ZebraGateway) to call:
+ZebraRBAC integrates bidirectionally with [ZebraGateway](https://github.com/ZebraOps/zebra-gateway): the gateway queries RBAC for authorization snapshots, and RBAC actively purges the gateway cache whenever permissions change.
 
 ### 🔐 `GET /api/authorization`
 
@@ -384,16 +362,20 @@ Gateway authentication endpoint, returns the complete permission payload for the
 ```json
 {
   "code": 200,
-  "message": "success",
+  "message": "获取用户权限信息成功",
   "data": {
-    "userId": 7, "userName": "alice", "nickName": "Alice", "email": "alice@example.com",
+    "userId": 7,
+    "userName": "alice",
+    "email": "alice@example.com",
+    "nickName": "Alice",
+    "avatar": null,
     "roles": {"all": false, "data": ["ops"]},
     "menus": {"all": false, "data": {"/permission": true, "/permission/menus": true}},
     "permissions": {
       "all": false,
       "functions": [
-        {"method": "GET", "uri": "/api/users"},
-        {"method": "PUT", "uri": "/api/users/{id}"}
+        {"method": "GET", "uri": "/rbac/users"},
+        {"method": "PUT", "uri": "/rbac/users/{id}"}
       ],
       "components": {"orgAddBtn": true},
       "component_labels": {"orgAddBtn": "Add organisation"}
@@ -406,11 +388,15 @@ Gateway authentication endpoint, returns the complete permission payload for the
 ```
 
 - `all = true` in any block means that block is unrestricted (super admin); the gateway allows everything
-- `permissions.functions` drives API-level authorisation at the gateway layer
+- `permissions.functions` drives API-level authorisation at the gateway layer (URIs are stored with their gateway prefix, e.g. `"/rbac/users"`)
 - `projects` / `collections` are resource scopes: `role_repos` ∪ `role_collections` ∪ per-user grants.
   `all = false` with an empty list means **no access at all** (default-deny, deliberately the opposite of
   most PaaS products)
 - `grants` exposes the raw user-level grant ids so "where did this permission come from?" can be answered
+
+### 🔄 Automatic Gateway Auth-Cache Invalidation
+
+After any successful `POST` / `PUT` / `PATCH` / `DELETE` request (`status < 400`, excluding `/access-token`, `/refresh-token`, `/swagger-token`), the `invalidate_auth_cache_after_write` middleware (`app/main.py` + `app/core/authcache.py`) calls `POST {ZEBRA_GATEWAY_URL}/__internal/purge-auth-cache` (default `http://127.0.0.1:4121`) with `X-Internal-Token: $ZEBRA_INTERNAL_TOKEN` so permission updates take effect immediately without waiting for `CacheTTL` expiry.
 
 ### 🗺️ `GET /api/route/getUserRoutes`
 
@@ -434,14 +420,17 @@ Frontend dynamic route endpoint, returns visible menu tree for current user:
 
 ## 📋 API Route Overview
 
-| Prefix                    | Description               |
+| Prefix / Path             | Description               |
 | ------------------------- | ------------------------- |
-| `/api/login`              | Login / Token refresh     |
+| `GET /health`             | Health check (unauthenticated) |
+| `GET /metrics`            | Prometheus metrics (no IP filter or auth in code — keep port `4122` internal/loopback only) |
+| `/api/login`              | Login / Token refresh / Swagger token |
 | `/api/users`              | User management (includes `/{id}/roles`, `/{id}/job`, `/{id}/grants`, `/me/password`, `/me/avatar`) |
 | `/api/roles`              | Role management (includes `/{id}/repos` for project scoping) |
 | `/api/menus`              | Menu management           |
 | `/api/functions`          | Function permission mgmt  |
 | `/api/components`         | Component permission mgmt |
+| `/api/favorites`          | Per-user menu favorites / shortcuts |
 | `/api/groups`             | User group management     |
 | `/api/organizations`      | Organization management   |
 | `/api/positions`          | Position management       |
@@ -537,15 +526,13 @@ ZebraGateway (Go + Gin)       ← API Gateway
 
 ## 📌 Important Notes
 
-- Requires **Python 3.12** or higher (virtual environment venv recommended)
-- Uses **PostgreSQL 16** database (`postgresql+psycopg2`); create the `zebra_rbac` database beforehand
-- Connection string format: `postgresql+psycopg2://user:pass@host/db`
-- **`SECRET_KEY` must match ZebraGateway's `JWTSecret`**, otherwise the gateway cannot verify tokens
-- In production, update sensitive information in `.env` file (keys, database passwords, etc.) via environment variables
-- Works with frontend [ZebraAdmin](../ZebraAdmin), all requests proxied through [ZebraGateway](../ZebraGateway)
-- Before first startup, execute: `alembic upgrade head` → `python init_db.py` → `python create_admin.py`
-- Admin account: `admin`. **The initial password is not stored in the repo**; set it interactively
-  with `create_admin.py`, or reset it with `python scripts/reset_password.py admin`.
+- Requires **Python 3.11–3.12** (`pyproject.toml` specifies `>=3.11,<3.13`; virtual environment `venv` recommended)
+- Uses **PostgreSQL 16** database (`postgresql+psycopg2`); create an empty `zebra_rbac` database beforehand
+- Connection string format: `postgresql+psycopg2://user:pass@host:port/db` (assembled from `PG_SERVER`, `PG_USER`, `PG_PASSWORD`, `PG_DB`)
+- **`SECRET_KEY` must match [ZebraGateway](https://github.com/ZebraOps/zebra-gateway)'s `JWTSecret`**, otherwise the gateway cannot verify tokens
+- In production, inject sensitive values (keys, database passwords) via environment variables and never commit `.env`
+- Works with frontend [ZebraAdmin](https://github.com/ZebraOps/zebra-admin), with all external requests proxied through [ZebraGateway](https://github.com/ZebraOps/zebra-gateway)
+- On first startup, FastAPI's `lifespan` (or `python init_db.py`) creates all tables automatically. **If no `admin` user exists yet, `init_system()` creates a fallback `admin` superuser with initial password `admin`** — in non-dev environments, run `python init_db.py && python create_admin.py` *before* first startup or `python scripts/reset_password.py admin` *immediately after* first startup.
 
 ---
 
@@ -554,9 +541,18 @@ ZebraGateway (Go + Gin)       ← API Gateway
 - [ ] Optimize permission validation middleware for fine-grained rule support
 - [ ] Support OAuth2/SAML and other third-party authentication methods
 - [ ] Permission operation audit logging functionality
-- [ ] Broader unit test coverage (the current suite covers auth, users, roles, organizations and the R1–R7 regression packs)
+- [ ] Broader complex-combination test coverage (current suite covers 122 cases across 8 test files)
 - [ ] Performance optimization and caching mechanisms
 - [ ] CI/CD pipeline integration
+
+---
+
+## 📈 Observability (Prometheus Metrics)
+
+`GET /metrics` exposes Prometheus text-format metrics (`app/metrics.py`). **Note: there is no IP filter or authentication on `/metrics` in code** — security relies on binding Uvicorn to `127.0.0.1:4122` (or keeping port `4122` internal-only) and not exposing `/metrics` through public gateway routes.
+
+- `zebra_http_requests_total{service,method,route,status}` — `route` uses the **route template** (e.g. `/api/users/{id}`) or `__unmatched__` for unmatched paths, preventing high-cardinality ID explosion.
+- `zebra_http_request_duration_seconds{service,method,route}` — Request latency Histogram (scrapes to `/metrics` itself are excluded).
 
 ---
 
@@ -595,9 +591,9 @@ To contribute code improvements:
   intentional, and it surprises everyone the first time.
 - **Email strictness moved, it did not disappear** — output widened to `str`, but writes are still
   `EmailStr`, and historical rows may hold invalid values. Use `svc-x@example.com` style addresses.
-- **Nacos is optional** — without it the service runs on `.env` plus `start.sh` defaults.
-- **Alembic's 17-revision chain predates the PostgreSQL move** — old revisions may carry ordering dependencies;
-  when rebuilding a database from scratch, prefer `init_db.py`.
+- **Nacos is optional** — disabled by default; without it the service runs cleanly on `.env` / environment variables.
+- **Alembic's 18-revision chain predates the PostgreSQL move** — old revisions may carry ordering dependencies;
+  when initializing a database from scratch, rely on `lifespan` startup or `python init_db.py` instead of `alembic upgrade head`.
 
 ---
 
@@ -610,29 +606,24 @@ This project is licensed under the Apache License 2.0 — see [LICENSE](./LICENS
 
 ## 🧪 Testing & Quality
 
-Run from the repository root:
+Run from the repository root with PostgreSQL connection variables set:
 
 ```bash
-pytest            # 107 tests, ~40 s on a local PostgreSQL
+export PG_SERVER=127.0.0.1:5432
+export PG_USER=postgres
+export PG_PASSWORD=your_password
+pytest -q         # 122 tests across 8 test files
 ```
 
 The suite is self-contained and deliberately paranoid (`conftest.py`):
 
-- Environment variables are set **before any `app.*` import** — `app.core.config` instantiates `Settings`
-  at import time, and `app.db.session` builds the engine right after it.
-- Connection settings come from `$ZEBRA_DEPLOY_ENV` (default `F:/code/ZebraAgent/deploy/.env`), then from
-  the sibling `deploy/local/stack.env` — that is where the local PostgreSQL port (**15432**) lives.
-  Without it the fixtures would try 5432 and every test would die with `OperationalError`; that is exactly
-  why the suite used to report 107 errors and had never actually run.
-- `PG_DB` is hard-locked to `zebra_rbac_test` and re-checked after import (Settings, SQLAlchemy URI and
-  `engine.url.database`); any mismatch aborts the session with `pytest.exit` — a test run can never touch
-  the production database.
-- Tables are created from ORM metadata per session, `TRUNCATE ... RESTART IDENTITY CASCADE` between tests,
-  bcrypt rounds lowered to 4 at runtime only, and the `TestClient` overrides `get_db` without triggering
-  the lifespan (so no Nacos connection).
+- Environment variables are set **before any `app.*` import** — `NACOS_SERVER_ADDR` is cleared, `app.core.config` instantiates `Settings` at import time, and `app.db.session` builds the engine right after it.
+- Connection settings come from standard `PG_SERVER` (or `PG_PORT`), `PG_USER`, and `PG_PASSWORD` environment variables.
+- `PG_DB` is hard-locked to `zebra_rbac_test` and re-checked after import (`settings.PG_DB`, `SQLALCHEMY_DATABASE_URI`, and `engine.url.database`); any mismatch aborts the session with `pytest.exit` — a test run can never touch the production database.
+- Tables are created from ORM metadata per session, `TRUNCATE ... RESTART IDENTITY CASCADE` runs between tests, bcrypt rounds are lowered to 4 at runtime only, and `TestClient` overrides `get_db` without triggering `lifespan` (no Nacos connection).
+- Least-privilege negative-authorization checks for the AI agent account (`agent_api/provision_agent_user.py`) live in [zebra-agent](https://github.com/ZebraOps/zebra-agent).
 
-Coverage by file: `test_auth.py`, `test_users.py`, `test_roles.py`, `test_organizations.py`, plus the
-`test_regressions_r3_r4_r5.py` / `test_regressions_r6_r7.py` packs that pin the fixed defects.
+Coverage across 8 test files: `test_auth.py`, `test_favorites.py`, `test_organizations.py`, `test_regressions_r3_r4_r5.py`, `test_regressions_r6_r7.py`, `test_roles.py`, `test_users.py`, and `test_users_default_role.py`.
 
 ---
 
@@ -640,15 +631,16 @@ Coverage by file: `test_auth.py`, `test_users.py`, `test_roles.py`, `test_organi
 
 This repository contains **no real credentials**:
 
-- `.env` is ignored by git; only `.env.example` is tracked. Copy it and fill in your own values.
-- Anything sensitive (database password, JWT secret) is injected through environment variables.
+- `.env` is ignored by git; only `.env.example` is tracked. Copy it (`cp .env.example .env`) and fill in your own values.
+- Anything sensitive (database password, JWT secret, internal token) is injected through environment variables.
 
 | Variable | Purpose |
 |---|---|
-| `SECRET_KEY` | JWT signing key — must match ZebraGateway's `JWTSecret` |
+| `SECRET_KEY` | JWT signing key — must match ZebraGateway's `ZEBRA_GW_APP_JWTSECRET` |
 | `PG_SERVER` / `PG_USER` / `PG_PASSWORD` / `PG_DB` | PostgreSQL 16 connection (`zebra_rbac` database) |
-| `ZEBRA_INTERNAL_TOKEN` | Lets the service read platform config (`/internal/settings/effective`); without it the defaults are used silently |
-| `NACOS_*` | Optional config centre / service registration |
+| `ZEBRA_INTERNAL_TOKEN` | Shared internal token for reading platform config (`/internal/settings/effective`) and purging gateway auth cache |
+| `ZEBRA_GATEWAY_URL` | Internal gateway base URL (default `http://127.0.0.1:4121`) for `POST /__internal/purge-auth-cache` |
+| `NACOS_*` | Optional config centre / service registration (disabled when `NACOS_SERVER_ADDR` is unset) |
 
 ---
 
@@ -672,5 +664,6 @@ ZebraOps is open-sourced across 11 public repositories under the GitHub [`ZebraO
 
 ## 📚 Documentation
 
-- Platform architecture, AI-native design, operations manual, roadmap: `ZebraAgent/docs/` (ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP)
-- Project front door and one-command demo stack: `../zebraops`
+- Repo reference docs: [docs/configuration.md](./docs/configuration.md), [docs/errors.md](./docs/errors.md), [docs/schema.md](./docs/schema.md)
+- Platform architecture, AI-native design, operations manual, roadmap: [ZebraAgent/docs](https://github.com/ZebraOps/zebra-agent/tree/main/docs) (ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP)
+- Project front door and one-command demo stack: [zebraops](https://github.com/ZebraOps/zebraops)

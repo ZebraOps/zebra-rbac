@@ -41,14 +41,15 @@
 
 - 🎯 **三级权限模型** — 菜单权限（页面可见性）+ 功能权限（API 接口）+ 组件权限（按钮/元素）
 - 🔐 **JWT 认证** — HS256 算法，Token 自动生成与验证，与 ZebraGateway 无缝集成
-- 🌳 **树形菜单** — 支持无限层级菜单树，前端动态路由自动生成
+- 🌳 **树形菜单与快捷收藏** — 支持无限层级菜单树、前端动态路由生成及用户级菜单收藏（`/api/favorites`）
 - 🏢 **组织架构** — 部门/岗位/职位多维度管理，支持用户多组织归属
-- 🚀 **异步架构** — FastAPI + SQLAlchemy 2.0 AsyncSession，高性能异步 I/O
-- 📋 **RESTful API** — 统一响应格式，自动校验，Swagger/ReDoc 文档
-- 🔄 **数据库迁移** — Alembic 完整迁移链（17 步）
-- 🛡️ **网关集成** — 提供 `/api/authorization` 接口供 ZebraGateway 调用，返回完整权限数据
-- 📊 **初始化脚本** — 自动建表、创建管理员、导入默认权限数据
-- ⚡ **高扩展性** — 模块化设计（CRUD/Schemas/Models 分离），易于二次开发
+- 🚀 **ASGI Web + 同步 ORM** — FastAPI（ASGI）+ SQLAlchemy 2.0 同步 `Session`（`sessionmaker` + `psycopg2-binary`），结构清晰易维护
+- 📋 **RESTful API** — 统一 `{code, message, data}` 响应格式，自动校验，内置 Swagger/ReDoc 文档
+- 🔄 **数据库初始化与迁移** — 启动 `lifespan`（或 `init_db.py`）基于 ORM 元数据自动建表，并保留 Alembic 迁移链（18 步历史版本）
+- 🛡️ **网关集成与缓存联动** — 提供 `/api/authorization` 供 ZebraGateway 实时拉取完整权限，并在权限写操作后自动调用 `POST /__internal/purge-auth-cache` 清空网关缓存
+- 🗂️ **资源级范围管控** — `role_repos` / `role_collections` 将角色绑定到 CI/CD 项目与 RAG 知识库集合；`user_grants` 提供**只加不减（allow-only）**的用户级例外授权
+- ⚙️ **热生效平台策略** — 密码最小长度与 Token 有效期从平台配置中心按 30s TTL 动态读取，异常自动回落默认值
+- 🧪 **完备回归测试** — 122 个 pytest 用例（8 个测试文件），硬锁定独立 `zebra_rbac_test` 测试库
 
 ---
 
@@ -56,17 +57,17 @@
 
 | 类别           | 技术 / 版本                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------------------- |
-| **语言**       | Python 3.12                                                                                     |
-| **Web 框架**   | [FastAPI](https://fastapi.tiangolo.com/) 0.115（异步 ASGI 框架）                               |
-| **ORM**        | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0 + AsyncSession（异步会话）                       |
-| **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 驱动）                          |
+| **语言**       | Python 3.11–3.12（`pyproject.toml` 约束 `>=3.11,<3.13`）                                        |
+| **Web 框架**   | [FastAPI](https://fastapi.tiangolo.com/) 0.115（ASGI 框架）                                     |
+| **ORM**        | [SQLAlchemy](https://www.sqlalchemy.org/) 2.0（同步 `Session` / `sessionmaker`）                |
+| **数据库驱动** | [psycopg2-binary](https://www.psycopg.org/) 2.9.10（PostgreSQL 同步驱动）                       |
 | **数据库**     | PostgreSQL 16（`zebra_rbac` 库）                                                                |
-| **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.7                              |
-| **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（17 步迁移链）                                 |
+| **数据校验**   | [Pydantic](https://docs.pydantic.dev/) v2 + pydantic-settings 2.8                               |
+| **数据库迁移** | [Alembic](https://alembic.sqlalchemy.org/) 1.15（18 步历史迁移链）                              |
 | **认证方式**   | JWT（HS256 算法），[python-jose](https://python-jose.readthedocs.io/) + [passlib](https://passlib.readthedocs.io/) |
-| **ASGI 服务器**| [Uvicorn](https://www.uvicorn.org/) 0.34（生产建议 Gunicorn + Uvicorn workers）                |
-| **配置中心**   | Nacos 3.x（`nacos-sdk-python` 3.2.0 + YAML 配置加载）                                          |
-| **依赖管理**   | pip + requirements.txt（推荐使用虚拟环境）                                                      |
+| **ASGI 服务器**| [Uvicorn](https://www.uvicorn.org/) 0.34（生产建议 Gunicorn + Uvicorn workers）                 |
+| **配置中心**   | Nacos 3.x（可选，默认关闭；`nacos-sdk-python` 3.2.0 + YAML 配置加载）                           |
+| **依赖管理**   | pip + requirements.txt / `pyproject.toml`（推荐使用虚拟环境）                                   |
 
 ---
 
@@ -94,12 +95,12 @@
 
 ```bash
 git clone https://github.com/ZebraOps/zebra-rbac.git
-cd ZebraRBAC
+cd zebra-rbac
 ```
 
 ### 2. 安装依赖
 
-建议创建虚拟环境（可选）
+建议创建虚拟环境（Python 3.11–3.12）：
 
 ```bash
 python -m venv venv
@@ -112,163 +113,161 @@ pip install -r requirements.txt
 
 ### 3. 环境变量配置
 
-在项目根目录创建 `.env` 文件：
-
-```env
-PG_SERVER=localhost:5432
-PG_USER=postgres
-PG_PASSWORD=your_password
-PG_DB=zebra_rbac
-SECRET_KEY=dev-only-change-me=
-
-# 可选：Nacos 配置中心 / 服务注册
-NACOS_SERVER_ADDR=localhost:8848
-NACOS_NAMESPACE=
-NACOS_USERNAME=nacos
-NACOS_PASSWORD=nacos
-```
-
-> `SECRET_KEY` 须与 ZebraGateway 的 `JWTSecret` 保持一致。
->
-> `NACOS_NAMESPACE` 为空字符串时表示使用默认 `public` 命名空间。
-
-### 4. 初始化数据库
+复制模板文件 `.env.example` 为 `.env` 并填入实际配置（提前在 PostgreSQL 中创建空库 `zebra_rbac`）：
 
 ```bash
-alembic upgrade head
-python init_db.py
-python create_admin.py
-python create_initial_data.py
+cp .env.example .env
 ```
+
+```env
+PG_SERVER=127.0.0.1:5432
+PG_USER=zebra
+PG_PASSWORD=CHANGE_ME
+PG_DB=zebra_rbac
+SECRET_KEY=change-me-in-production
+
+# 可选：网关权限缓存联动与平台热配置拉取
+# ZEBRA_GATEWAY_URL=http://127.0.0.1:4121
+# ZEBRA_INTERNAL_TOKEN=your_shared_internal_token
+
+# 可选：Nacos 配置中心 / 服务注册（默认关闭，不设置即跳过）
+# NACOS_SERVER_ADDR=localhost:8848
+# NACOS_NAMESPACE=
+# NACOS_USERNAME=nacos
+# NACOS_PASSWORD=nacos
+```
+
+> `SECRET_KEY` 须与 [ZebraGateway](https://github.com/ZebraOps/zebra-gateway) 的 `ZEBRA_GW_APP_JWTSECRET` 保持一致。
+
+### 4. 数据库建表与管理员初始化
+
+**新库首次启动无需执行 `alembic upgrade head` 或已废弃的历史脚本 `create_initial_data.py`**（`alembic.ini` 保留给历史库演进，直接对全新空库跑可能因历史迁移顺序/地址报错）：
+
+- 启动 `uvicorn app.main:app` 时，FastAPI `lifespan` 会自动调用 `init_system()`（内部执行 `Base.metadata.create_all` 创建全部 ORM 表并写入基础种子数据）；你也可以提前手动运行 `python init_db.py` 仅建表。
+- **关于默认 `admin` 口令（重要安全提示）**：若首次启动时库中尚无 `admin` 用户，`init_system()`（`app/core/init_handler.py`）会自动创建一个兜底超级管理员 `admin`，**初始口令为 `admin`**。非本地开发环境下，请务必：
+  1. 在首次启动服务**之前**先执行 `python init_db.py && python create_admin.py` 交互式设置强口令；**或**
+  2. 在首次启动服务**之后**立即执行 `python scripts/reset_password.py admin` 重置管理员口令（终端输入不回显）。
 
 ### 5. 启动服务
 
-推荐使用项目自带启动脚本：
+本地无 Nacos 时，直接启动 Uvicorn（最简方式，默认不连接 Nacos）：
 
 ```bash
-./start.sh
+uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
 ```
 
-启动脚本会自动：
-
-- 优先使用项目内 `venv/bin/python`
-- 注入 Nacos 连接参数
-- 以 `127.0.0.1:4122` 启动 Uvicorn
-
-如果需要手动启动，可执行：
-
-```bash
-export NACOS_SERVER_ADDR=localhost:8848
-export NACOS_NAMESPACE=
-export NACOS_USERNAME=nacos
-export NACOS_PASSWORD=nacos
-
-venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 4122
-```
-
-> 如果 Nacos 中尚未导入 `zebra-rbac.yaml`，服务仍可启动，但会回退到 `.env` 和默认配置。
+若使用接入了本地 Nacos 的环境，也可运行自带脚本 `./start.sh`（该脚本会自动选择 `venv/bin/python`、导出 `NACOS_SERVER_ADDR=localhost:8848` 等变量并以 `127.0.0.1:4122` 启动 Uvicorn；即使 Nacos 不可用或未导入 `zebra-rbac.yaml`，服务也会自动回退到 `.env` 与内置默认配置）。
 
 ---
 
-## 🔧 Nacos 集成
+## 🔧 Nacos 集成（可选，默认关闭）
 
-ZebraRBAC 已接入 Nacos 3.x，用于统一配置管理和服务注册发现。
+ZebraRBAC 支持可选接入 Nacos 3.x 用于集中配置与服务注册发现；未设置 `NACOS_SERVER_ADDR` 时完全跳过 Nacos，仅使用环境变量与 `.env`。
 
-### 当前行为
+### 启用后的行为
 
-- 从 Nacos 读取 `zebra-rbac.yaml`
-- 启动时注册服务 `zebra-rbac`
-- 关闭时自动注销实例
-- 当 Nacos 不可用或配置不存在时，回退到环境变量和默认值
+- 尝试从 Nacos 读取 `zebra-rbac.yaml`（不存在或连接失败时安全回退到环境变量与默认值，不强制要求预导入）
+- 启动时注册临时实例 `zebra-rbac`，关闭时自动注销
 
-### Nacos 控制台
+### 默认连接参数（仅在配置 `NACOS_SERVER_ADDR` 或使用 `./start.sh` 时生效）
 
-- 控制台地址: `http://localhost:8080`
-- 服务连接地址: `localhost:8848`
-- 默认账号: `nacos / nacos`
-
-### 配置导入
-
-请先在 Nacos 中导入 `zebra-rbac.yaml`，再启动服务。
+- 控制台地址：`http://localhost:8080`
+- 服务连接地址：`localhost:8848`（`NACOS_NAMESPACE` 留空表示 `public` 命名空间）
+- 默认账号：`nacos / nacos`
 
 ---
 
-## 🔗 API 文档
+## 🔗 API 文档与近期行为变更
 
 启动服务后，访问以下 URL 查看 API 文档：
 
 - **Swagger UI**: [http://localhost:4122/docs](http://localhost:4122/docs)
 - **ReDoc**: [http://localhost:4122/redoc](http://localhost:4122/redoc)
 
+### 近期重要行为修复（2026-11）
+
+| 接口 | 变更说明 | 影响 |
+|---|---|---|
+| `POST /api/login/refresh-token` | 修复 `verify_token` 引用不存在的 `settings.JWT_ALGORITHM` 导致固定 500 的问题 | Token 刷新恢复正常；非法 Token 正确返回 401 而非 500 |
+| `GET /api/users/{user_id}/job` | 修复读取不存在的 `user.job` 属性导致 500 的问题，现读取 `user.user_jobs` 并返回列表 | **响应 data 从单对象改为数组**；未分配职位仍返回 404 |
+| `GET /api/users`（列表） | 输出 Schema 将 `email` 放宽为 `str`（写入仍严格校验 `EmailStr`），避免历史脏数据（如 `svc-alert@local`）触发 `ResponseValidationError` 导致整页 500 | 单条历史非常规邮箱不再拖垮用户列表查询；新建服务账号请统一使用 `svc-x@example.com` |
+
 ## 🌳 目录结构
 
 ```
-ZebraRBAC/
+zebra-rbac/
 ├── app/
-│   ├── main.py                   # FastAPI 入口（lifespan、CORS、路由挂载）
+│   ├── main.py                   # FastAPI 入口（lifespan 自动初始化、写后清网关缓存中间件、/health）
+│   ├── metrics.py                # Prometheus 指标采集中间件与 GET /metrics 端点
 │   ├── api/                      # API 路由定义
-│   │   ├── dependencies.py       # 依赖注入（JWT 认证、当前用户）
+│   │   ├── dependencies.py       # 依赖注入（JWT 认证、当前活跃用户）
 │   │   └── v1/
-│   │       ├── router.py         # 路由注册（聚合所有 endpoints）
+│   │       ├── router.py         # 路由注册（聚合所有 v1 endpoints）
 │   │       └── endpoints/        # 各模块 API 端点
-│   │           ├── login.py             # 登录 / Token 刷新
-│   │           ├── users.py             # 用户 CRUD
-│   │           ├── roles.py             # 角色 CRUD
+│   │           ├── login.py             # 登录 / Token 刷新 / Swagger 登录
+│   │           ├── users.py             # 用户 CRUD、角色/职位查询、个人改密/头像、用户级授权 grants
+│   │           ├── roles.py             # 角色 CRUD、菜单/功能/组件/项目(repos)/集合绑定
 │   │           ├── menus.py             # 菜单 CRUD（树形层级）
 │   │           ├── functions.py         # 功能权限 CRUD（Method + URI）
 │   │           ├── components.py        # 组件权限 CRUD（按钮/元素）
+│   │           ├── favorites.py         # 用户菜单快捷收藏（/api/favorites）
 │   │           ├── groups.py            # 用户组 CRUD
-│   │           ├── organizations.py     # 组织 CRUD（部门）
+│   │           ├── organizations.py     # 组织 CRUD（部门树）
 │   │           ├── positions.py         # 岗位 CRUD
 │   │           ├── jobs.py              # 职位 CRUD
 │   │           ├── user_organizations.py# 用户-组织关系
-│   │           ├── authorization.py     # ⚡ 网关鉴权接口（返回完整权限）
+│   │           ├── authorization.py     # ⚡ 网关鉴权接口（返回完整权限与资源范围）
 │   │           └── route.py             # ⚡ 前端动态路由接口（菜单树）
-│   ├── core/                     # 核心配置
-│   │   ├── config.py             # pydantic-settings 配置（.env 自动读取）
-│   │   ├── security.py           # JWT 加密/解密、密码哈希
-│   │   ├── dependencies.py       # FastAPI 依赖注入（数据库会话）
-│   │   └── init_handler.py       # 系统初始化（建表、默认数据）
-│   ├── crud/                     # 数据访问层（CRUD 操作）
-│   │   ├── base.py               # 基础 CRUD 类（泛型）
-│   │   ├── user.py / role.py / menu.py / function.py / component.py
-│   │   ├── organization.py / position.py / job.py / group.py
-│   │   └── user_organization.py
-│   ├── db/                       # 数据库配置
-│   │   ├── session.py            # AsyncSession 工厂（async_sessionmaker）
-│   │   └── init_db.py            # 数据库初始化（导入所有模型）
+│   ├── core/                     # 核心配置与基础设施
+│   │   ├── authcache.py          # 写操作后异步调用网关 POST /__internal/purge-auth-cache
+│   │   ├── config.py             # pydantic-settings 配置（环境变量 / .env / 可选 Nacos）
+│   │   ├── config_loader.py      # Nacos YAML 配置解析器
+│   │   ├── dependencies.py       # 核心依赖注入
+│   │   ├── init_handler.py       # 系统初始化（自动建表、兜底管理员与基础种子数据）
+│   │   ├── nacos_client.py       # Nacos SDK 封装
+│   │   ├── pagination.py         # 通用分页辅助
+│   │   ├── platform_config.py    # 平台动态配置读取客户端（30s TTL 缓存，失败回退默认值）
+│   │   └── security.py           # JWT 签发/解析、bcrypt 密码哈希
+│   ├── crud/                     # 数据访问层（同步 Session CRUD 操作）
+│   ├── db/                       # 数据库连接与建表
+│   │   ├── session.py            # SQLAlchemy 2.0 同步 Engine 与 SessionLocal（sessionmaker）
+│   │   └── init_db.py            # 导入全部 app.models 并执行 Base.metadata.create_all
 │   ├── middleware/               # 中间件
 │   │   └── request_timer.py      # 请求耗时记录
-│   ├── models/                   # SQLAlchemy ORM 模型
-│   │   ├── user.py / role.py / menu.py / function.py / component.py
+│   ├── models/                   # SQLAlchemy ORM 模型（共 19 张表模型）
+│   │   ├── user.py / role.py / menu.py / function.py / component.py / favorite.py
 │   │   ├── organization.py / position.py / job.py / group.py
-│   │   ├── user_role.py          # 多对多关联表
-│   │   ├── role_menu.py          # 角色-菜单权限
-│   │   ├── role_function.py      # 角色-功能权限
-│   │   ├── role_component.py     # 角色-组件权限
+│   │   ├── user_role.py / role_menu.py / role_function.py / role_component.py
+│   │   ├── role_repo.py          # 角色-CICD 项目范围关联
+│   │   ├── role_collection.py    # 角色-RAG 知识库集合范围关联
+│   │   ├── user_grant.py         # 用户级单独授权（只加不减 allow-only）
 │   │   ├── user_organization.py  # 用户-组织关系
 │   │   └── user_job.py           # 用户-职位关系
-│   ├── schemas/                  # Pydantic 请求/响应 Schema
-│   │   ├── response.py           # 统一响应格式
-│   │   ├── token.py              # JWT Token Schema
-│   │   └── [各模块].py           # 请求/响应数据模型
+│   ├── schemas/                  # Pydantic v2 请求/响应 Schema（含统一 ResponseModel）
 │   └── utils/                    # 工具函数
-├── migrations/                   # Alembic 数据库迁移
-│   ├── env.py                    # Alembic 环境配置
-│   └── versions/                 # 迁移版本文件（17 步迁移链）
-│       ├── a0d862cc3361_init.py  # 初始化表结构
+├── docs/                         # 本仓库参考文档（configuration.md / errors.md / schema.md）
+├── migrations/                   # Alembic 数据库历史迁移（18 步迁移链）
+│   ├── env.py
+│   └── versions/
+│       ├── a0d862cc3361_init.py
 │       ├── 230963af0176_function_add_uri.py
 │       ├── 49fc84cf0e3e_function_model_change.py
 │       ├── a601bfea69c7_菜单移除group关联关系.py
 │       └── ...
-├── alembic.ini                   # Alembic 配置文件
+├── scripts/
+│   ├── fix_readonly_role.py      # 只读角色修复脚本
+│   └── reset_password.py         # 交互式重置指定用户口令并恢复启用状态
+├── tests/                        # pytest 测试套件（8 个测试文件 / 122 个测试函数）
+├── conftest.py                   # pytest 引导（硬锁 zebra_rbac_test 测试库、表级隔离）
+├── pyproject.toml                # 项目元数据与 Python 版本约束（>=3.11,<3.13）
 ├── requirements.txt              # Python 依赖清单
-├── .env                          # 环境变量配置（需手动创建，不入 git）
-├── init_db.py                    # 数据库初始化脚本（建表 + 默认数据）
-├── create_admin.py               # 创建管理员账号（口令运行脚本时输入）
-├── create_initial_data.py        # 导入初始权限数据
-├── LICENSE                       # Apache-2.0 开源协议
-└── README.md                     # 项目文档
+├── .env.example                  # 环境变量模板（复制为 .env 使用）
+├── start.sh                      # 带 Nacos 默认环境变量的启动脚本
+├── init_db.py                    # 独立建表脚本（调用 app.db.init_db.init_db）
+├── create_admin.py               # 首次部署交互式创建 admin 账号
+├── create_initial_data.py        # 早期历史种子脚本（新库启动走 lifespan 自动初始化即可）
+├── LICENSE / NOTICE              # Apache-2.0 开源协议与署名
+└── README.md / README.en.md      # 中英文项目文档
 ```
 
 ---
@@ -294,17 +293,20 @@ ZebraRBAC/
 | 功能权限 | 控制 API 接口访问（Method + URI）       | `role_functions`  |
 | 组件权限 | 控制前端按钮/元素可见性                 | `role_components` |
 
-### 📁 项目级权限（新增）
+### 📁 资源级权限（项目与知识库集合）
 
-在三级权限之上，再加一层「资源级」授权：**角色分配到项目，用户只能看到自己名下的项目**。
+在三级权限之上，再加一层「资源级」授权：**角色分配到 CI/CD 项目与 RAG 知识库集合，用户只能看到被显式授权的资源**。
 
 | 表 | 作用 |
 |---|---|
-| `role_repos` | 角色 ↔ 项目（repos 表）多对多 |
-| `user_grants` | 用户级单独授权（绕过角色的例外，正负向都支持） |
+| `role_repos` | 角色 ↔ CI/CD 项目（只存 `repo_id`，项目实体位于 `zebra_cicd` 库，不建跨库外键） |
+| `role_collections` | 角色 ↔ RAG 知识库集合（只存 `collection_id`，与项目范围语义一致） |
+| `user_grants` | 用户级单独授权（支持 `repo` / `function` / `menu` / `component` / `collection`），**只加不减（allow-only，不支持负向拒绝规则）** |
 
-口径：**默认拒绝** —— 没分配任何项目的账号看不到任何项目（与常见 PaaS 相反，有意为之）。
-网关按「角色项目 ∪ 用户授权」求并集，再与功能点权限求交集，两者都过才放行。
+口径：
+- **默认拒绝** —— 没分配任何项目/集合的普通账号看不到任何项目/集合（`all = false` 且 `data = []`，与常见 PaaS 相反，有意为之）。
+- 网关按「角色资源 ∪ 用户授权」求并集（分别通过 `X-Allowed-Repos` / `X-Allowed-Collections` 传给下游），再与功能点权限求交集，两者都过才放行。
+- `user_grants` 刻意不做负向拒绝（deny）：一旦存在「角色允许但个人拒绝」的相消规则，每次排查 403 都要拆两层冲突；要收窄某人权限，直接赋予更小角色即可。
 
 ### ⚙️ 平台配置（`platform_config`，30 秒热生效）
 
@@ -325,27 +327,48 @@ ZebraRBAC/
 
 ## 🚪 网关集成
 
-ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
+ZebraRBAC 与 [ZebraGateway](https://github.com/ZebraOps/zebra-gateway) 双向配合：网关向 RBAC 拉取授权快照，RBAC 在任何权限写操作成功后主动通知网关清空缓存。
 
 ### 🛡️ `GET /api/authorization`
 
-网关鉴权接口，返回当前用户的完整权限数据：
+网关鉴权接口，返回统一 `ResponseModel` 信封包装的当前用户完整权限与资源范围数据：
 
 ```json
 {
-  "all": false,
-  "functions": [
-    {"method": "GET", "uri": "/api/users"},
-    {"method": "POST", "uri": "/api/users"}
-  ],
-  "menus": [...],
-  "components": {"orgAddBtn": true, ...}
+  "code": 200,
+  "message": "获取用户权限信息成功",
+  "data": {
+    "userId": 7,
+    "userName": "alice",
+    "email": "alice@example.com",
+    "nickName": "Alice",
+    "avatar": null,
+    "roles": {"all": false, "data": ["ops"]},
+    "menus": {"all": false, "data": {"/permission": true, "/permission/menus": true}},
+    "permissions": {
+      "all": false,
+      "functions": [
+        {"method": "GET", "uri": "/rbac/users"},
+        {"method": "PUT", "uri": "/rbac/users/{id}"}
+      ],
+      "components": {"orgAddBtn": true},
+      "component_labels": {"orgAddBtn": "新增组织"}
+    },
+    "projects": {"all": false, "data": [3, 5]},
+    "collections": {"all": false, "data": [11]},
+    "grants": {"repo": [], "function": [], "menu": [], "component": [], "collection": []}
+  }
 }
 ```
 
-- `all = true` 表示超级管理员，网关直接放行
-- `functions` 用于网关层 API 级别鉴权
-- `menus` 和 `components` 用于前端动态渲染
+- `all = true` 表示超级管理员（该维度不限），网关直接放行并向下游传 `*`
+- `permissions.functions` 用于网关层 API 级别鉴权（URI 存储为网关对外路径，如 `"/rbac/users"`）
+- `menus` 和 `permissions.components`（含 `component_labels` 中文说明）用于前端动态渲染与个人中心展示
+- `projects` / `collections` 为合并 `role_repos` / `role_collections` 与 `user_grants` 后的资源 ID 列表；`grants` 保留用户级单独授权的原始 ID，方便追溯权限来源
+
+### 🔄 写后自动失效网关权限缓存
+
+`app/main.py` 中的 `invalidate_auth_cache_after_write` 中间件会在每次 `POST` / `PUT` / `PATCH` / `DELETE` 请求成功（状态码 `< 400`，排除 `/access-token`、`/refresh-token`、`/swagger-token`）后，通过 `app/core/authcache.py` 携带请求头 `X-Internal-Token: $ZEBRA_INTERNAL_TOKEN` 异步调用网关 `POST {ZEBRA_GATEWAY_URL}/__internal/purge-auth-cache`（`ZEBRA_GATEWAY_URL` 默认 `http://127.0.0.1:4121`），使角色、功能点、资源范围变更立即生效，无需干等网关 `CacheTTL` 到期。
 
 ### 🗺️ `GET /api/route/getUserRoutes`
 
@@ -367,21 +390,26 @@ ZebraRBAC 提供两个关键接口供 [ZebraGateway](../ZebraGateway) 调用：
 
 ## 📋 API 路由一览
 
-| 前缀                      | 说明          |
-| ------------------------- | ------------- |
-| `/api/login`              | 登录 / Token  |
-| `/api/users`              | 用户管理      |
-| `/api/roles`              | 角色管理      |
-| `/api/menus`              | 菜单管理      |
-| `/api/functions`          | 功能权限管理  |
-| `/api/components`         | 组件权限管理  |
-| `/api/groups`             | 用户组管理    |
-| `/api/organizations`      | 组织管理      |
-| `/api/positions`          | 岗位管理      |
-| `/api/jobs`               | 职位管理      |
-| `/api/user-organizations` | 用户-组织关系 |
-| `/api/authorization`      | 网关鉴权接口  |
-| `/api/route`              | 前端动态路由  |
+| 前缀 / 路径               | 说明                                                                 |
+| ------------------------- | -------------------------------------------------------------------- |
+| `GET /health`             | 服务健康检查（无需鉴权）                                             |
+| `GET /metrics`            | Prometheus 指标端点（代码中无 IP 过滤与鉴权，须仅限本机/内网访问）   |
+| `/api/login`              | 登录 / Token 刷新 / Swagger 登录                                     |
+| `/api/users`              | 用户管理（含 `/{id}/roles`、`/{id}/job`、`/{id}/grants`、`/me/password`、`/me/avatar`） |
+| `/api/roles`              | 角色管理（含菜单/功能/组件及 `/{id}/repos` 项目范围绑定）            |
+| `/api/menus`              | 菜单管理                                                             |
+| `/api/functions`          | 功能权限管理                                                         |
+| `/api/components`         | 组件权限管理                                                         |
+| `/api/favorites`          | 用户菜单快捷收藏管理                                                 |
+| `/api/groups`             | 用户组管理                                                           |
+| `/api/organizations`      | 组织（部门树）管理                                                   |
+| `/api/positions`          | 岗位管理                                                             |
+| `/api/jobs`               | 职位管理                                                             |
+| `/api/user-organizations` | 用户-组织关系                                                        |
+| `/api/authorization`      | 网关鉴权接口                                                         |
+| `/api/route`              | 前端动态路由                                                         |
+
+> `PUT /api/users/{id}/grants` **仅覆盖请求体中出现的 `target_type`**，未传入的类型保持原样，避免前端单标签页保存时误清空其余四类授权。
 
 ---
 
@@ -464,15 +492,13 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 ## 📌 注意事项
 
-- 需要 **Python 3.12** 及以上版本（推荐使用虚拟环境 venv）
-- 使用 **PostgreSQL 16** 数据库（`postgresql+psycopg2`），需提前创建 `zebra_rbac` 数据库
-- 连接字符串格式：`postgresql+psycopg2://user:pass@host/db`
-- **`SECRET_KEY` 必须与 ZebraGateway 的 `JWTSecret` 保持一致**，否则网关无法验证 Token
-- 生产环境请修改 `.env` 文件中的敏感信息（密钥、数据库密码等），通过环境变量注入
-- 配套前端 [ZebraAdmin](../ZebraAdmin)，所有请求通过 [ZebraGateway](../ZebraGateway) 代理
-- 首次启动前需执行：`alembic upgrade head` → `python init_db.py` → `python create_admin.py`
-- 管理员账号：`admin`。**初始口令不写进仓库**，首次部署时用 `create_admin.py` 交互设置；
-  忘记口令用 `python scripts/reset_password.py admin` 重置（口令只在终端输入，不回显）
+- 需要 **Python 3.11–3.12**（`pyproject.toml` 要求 `>=3.11,<3.13`，推荐使用虚拟环境 `venv`）
+- 使用 **PostgreSQL 16** 数据库（同步驱动 `postgresql+psycopg2`），需提前创建空数据库 `zebra_rbac`
+- 连接字符串格式：`postgresql+psycopg2://user:pass@host:port/db`（由 `PG_SERVER`、`PG_USER`、`PG_PASSWORD`、`PG_DB` 自动拼接）
+- **`SECRET_KEY` 必须与 [ZebraGateway](https://github.com/ZebraOps/zebra-gateway) 的 `JWTSecret` 保持一致**，否则网关无法验证 Token
+- 生产环境请通过环境变量注入密钥和数据库口令，切勿提交真实 `.env`
+- 配套前端 [ZebraAdmin](https://github.com/ZebraOps/zebra-admin)，所有外部业务请求通过 [ZebraGateway](https://github.com/ZebraOps/zebra-gateway) 代理
+- 首次启动服务时 FastAPI `lifespan`（或手动运行 `python init_db.py`）会自动建表；**若库中尚无 `admin` 用户，`init_system()` 会创建初始口令为 `admin` 的兜底超管账号**——生产/共享环境请在首次启动前执行 `python init_db.py && python create_admin.py` 交互设置强口令，或在首次启动后立即执行 `python scripts/reset_password.py admin` 修改口令（终端输入不回显）
 
 ---
 
@@ -481,7 +507,7 @@ ZebraGateway (Go + Gin)       ← API 网关
 - [ ] 权限校验中间件优化，支持更细粒度的规则配置
 - [ ] 支持 OAuth2/SAML 等第三方认证方式
 - [ ] 权限操作审计日志功能
-- [ ] 完善单元测试覆盖率
+- [ ] 完善复杂组合场景的测试覆盖率
 - [ ] 性能优化与缓存机制
 - [ ] 集成 CI/CD 流程
 - [x] 提供英文文档（`README.en.md`）
@@ -490,14 +516,10 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 ## 📈 可观测性（Prometheus 指标）
 
-`GET /metrics` 暴露 Prometheus 文本格式指标。只绑 `127.0.0.1`，由内网监控栈
-（VictoriaMetrics）抓取，**故意不加鉴权**——但要保证别把端口暴露出去。
+`GET /metrics` 暴露 Prometheus 文本格式指标。**注意：代码内对 `/metrics` 未加鉴权或源 IP 过滤**，安全性依赖 Uvicorn 仅绑定 `127.0.0.1:4122`（或容器内网隔离）且网关白名单不对外转发 `/metrics`，请勿将该端口直接暴露到公网。
 
-- `zebra_http_requests_total{service,method,route,status}` —— `route` 是**路由模板**
-  （`/api/users/{id}`），未匹配记 `__unmatched__`；带 ID 的真实路径绝不能当标签（基数爆炸）
-- `zebra_http_request_duration_seconds{service,method,route}` —— Histogram
-
-> `/metrics` 与授权接口本身都不经网关白名单暴露给外部，只有监控栈在本机抓。
+- `zebra_http_requests_total{service,method,route,status}` —— `route` 为**路由模板**（如 `/api/users/{id}`），未匹配记 `__unmatched__`；绝不把带业务 ID 的真实路径写入标签，防止基数爆炸
+- `zebra_http_request_duration_seconds{service,method,route}` —— 请求耗时 Histogram（`/metrics` 自身抓取不计入指标）
 
 ## 🤝 贡献指南
 
@@ -527,15 +549,27 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 ## 🧪 测试与质量现状
 
-**107 个测试函数**（`pytest tests -q`，建独立 `zebra_rbac_test` 库），覆盖用户/角色/菜单/功能点/组件/组织/岗位 CRUD、JWT 签发与验签、权限路由树构建、数据范围等。另有三条线守护：① `agent_api/provision_agent_user.py` 负向权限校验（未授权返回 403 而非 200）；② 网关鉴权链路联调；③ 每日自检的权限矩阵（每个接口的功能点权限断言）。
+运行测试（仓库根目录，需本地/测试 PostgreSQL 可达）：
+
+```bash
+export PG_SERVER=127.0.0.1:5432
+export PG_USER=postgres
+export PG_PASSWORD=your_password
+pytest -q            # 122 个测试函数 / 8 个测试文件
+```
+
+- **122 个测试函数 / 8 个测试文件**（`test_auth.py`、`test_favorites.py`、`test_organizations.py`、`test_regressions_r3_r4_r5.py`、`test_regressions_r6_r7.py`、`test_roles.py`、`test_users.py`、`test_users_default_role.py`），覆盖用户/默认角色/角色/菜单/功能点/组件/收藏/组织 CRUD、JWT 签发与刷新、权限路由树构建、资源范围与 R3–R7 历史缺陷回归。
+- **测试库硬隔离（`conftest.py`）**：在导入任何 `app.*` 模块前自动清除 `NACOS_SERVER_ADDR` 并将 `PG_DB` 硬锁定为 `zebra_rbac_test`（导入后二次校验 `settings.PG_DB`、`SQLALCHEMY_DATABASE_URI` 与 `engine.url.database`，不匹配直接 `pytest.exit` 中止，绝不触碰生产库）；每个用例间执行 `TRUNCATE ... RESTART IDENTITY CASCADE`，运行时临时将 bcrypt 轮数降为 4 加速执行。
+- 另有三条平台级联调守护：① [zebra-agent](https://github.com/ZebraOps/zebra-agent) 中 `agent_api/provision_agent_user.py` 的最小权限账号负向校验（未授权写接口返回 403 而非 200）；② 网关鉴权与写后清缓存链路联调；③ 每日自检的权限矩阵断言。
 
 ## ⚠️ 已知限制
 
-- **测试覆盖以 CRUD 与鉴权为主**，复杂权限组合场景仍靠手工回归。
-- **权限点靠人肉登记**：新增接口忘了登记，网关按「无权限点 = 拒绝」处理，表现为 403；安全但难排查。
-- **岗位不参与鉴权**：`positions` / `user_organizations` 目前只做人事展示。
-- **Nacos 是可选依赖**：不接也能跑，走 `start.sh` 导出的默认值。
-- **Alembic 迁移链 17 步且从 MySQL 迁来**，历史迁移在新库上可能有顺序依赖，重建库建议直接 `init_db.py`。
+- **本仓测试以单服务 API 与回归为主**，网关↔RBAC 跨服务鉴权链路依赖平台级自检守护。
+- **权限点靠手工或同步登记**：新增后端接口若未登记 `functions` 记录，网关按「无权限点 = 拒绝」返回 403；安全但首次排查需留意。
+- **岗位与组织不参与鉴权**：`positions` / `user_organizations` 目前仅作人事维度展示。
+- **`user_grants` 只加不减（allow-only）**：不支持负向排除某条角色权限；若需收窄权限请调整用户所属角色。
+- **Nacos 是可选依赖**：默认不启用，不接也能直接靠 `.env` / 环境变量运行。
+- **Alembic 迁移链（18 步）源自早期迁移历史**：在全新空库上初始化请直接启动服务（`lifespan`）或运行 `python init_db.py`，无需跑 `alembic upgrade head`。
 
 ---
 
@@ -543,15 +577,16 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 本仓库**不含任何真实凭据**：
 
-- `.env` / `deploy/local/stack.env` 已从版本库移除并加入 `.gitignore`，只保留 `.env.example` / `stack.env.example` 模板。
-- 配置文件中的 `SECRET_KEY`、`DATABASEURL` 等敏感字段已清空，由环境变量注入。
-- 需要本地运行时：`cp .env.example .env` 后填自己的值。
+- `.env` 已加入 `.gitignore`，仓库内仅保留 `.env.example` 模板。
+- 本地开发时执行 `cp .env.example .env` 并填入自己的数据库口令与 `SECRET_KEY`。
 
 | 变量 | 用途 |
 |---|---|
-| `SECRET_KEY` | JWT 签名密钥（RBAC 是签发方，Gateway / RAG 等验签方需与之一致） |
-| `PG_SERVER` / `PG_USER` / `PG_PASSWORD` / `PG_DB` | PostgreSQL 16 连接（`zebra_rbac` 库） |
-| `ZEBRA_INTERNAL_TOKEN` | 向控制面拉取 `platform_config` 热配置的内部令牌 |
+| `SECRET_KEY` | JWT 签名密钥（RBAC 是签发方，ZebraGateway `ZEBRA_GW_APP_JWTSECRET` 等验签方须与之一致） |
+| `PG_SERVER` / `PG_USER` / `PG_PASSWORD` / `PG_DB` | PostgreSQL 16 连接参数（默认库名 `zebra_rbac`） |
+| `ZEBRA_INTERNAL_TOKEN` | 内部共享令牌：用于向控制面拉取 `platform_config` 热配置，以及向网关触发权限缓存清空 |
+| `ZEBRA_GATEWAY_URL` | 网关内部地址（默认 `http://127.0.0.1:4121`），供写操作后调用 `POST /__internal/purge-auth-cache` |
+| `NACOS_*` | 可选 Nacos 配置中心与服务注册参数（不设置 `NACOS_SERVER_ADDR` 则禁用） |
 
 ## 🔗 相关仓库
 
@@ -573,5 +608,6 @@ ZebraGateway (Go + Gin)       ← API 网关
 
 ## 📚 文档
 
-- 平台架构、AI Native 设计、运维手册、路线图：`ZebraAgent/docs/`（ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP）
-- 项目门面与一键演示栈：`../zebraops`
+- 本仓库参考文档：[docs/configuration.md](./docs/configuration.md)（配置项）、[docs/errors.md](./docs/errors.md)（错误码）、[docs/schema.md](./docs/schema.md)（表结构）
+- 平台架构、AI Native 设计、运维手册、路线图：[ZebraAgent/docs](https://github.com/ZebraOps/zebra-agent/tree/main/docs)（ARCHITECTURE / AI-NATIVE / OPERATIONS / ROADMAP）
+- 项目门面与一键演示栈：[zebraops](https://github.com/ZebraOps/zebraops)
